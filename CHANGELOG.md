@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.2`** (was `~2.7.1` at 1.5.1). Core 2.7.2 is a
+  security release that signs campaign click links. Update the packages and run the panel's
+  update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.2.
+  Without it the system check reports the database as behind the code.
+- **Restart the queue workers along with the web deploy.** Campaign messages are rendered by
+  the workers, so a worker still running the old code keeps sending unsigned links. Links in
+  email and SMS messages already delivered are unsigned and now return 403. After deploying,
+  open one worker-sent email link and one SMS link through the public HTTPS host and check
+  that they redirect. See core's
+  [2.7.2 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#272).
+
+### Security
+
+- **Campaign click links sent from the panel were unsigned.** A link was
+  `/p/{email|sms}/c/{token}?u=<base64 url>`, and nothing tied the destination to the token.
+  Anyone with a recipient token could record clicks for that recipient, and send visitors
+  through the CRM's host to any http(s) URL. Campaigns sent from the panel (Send now, resend to
+  failed) now go out with core's signed links, and the Clicks tab only records clicks that pass
+  signature verification. No panel code changed: the fix comes in through core's send jobs.
+
 ## [1.5.1] - 2026-11-27
 
 A security release of the panel, for `venturedrake/laravel-crm` 2.7.1. The panel had the same attachment

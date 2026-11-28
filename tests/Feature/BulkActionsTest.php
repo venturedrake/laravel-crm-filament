@@ -308,19 +308,16 @@ it('sms resendToFailed re-queues SendSmsCampaignRecipient for failed/bounced rec
     $failed = SmsCampaignRecipient::create([
         'external_id' => (string) Str::uuid(),
         'sms_campaign_id' => $campaign->id,
-        'phone' => '+15551111',
         'status' => 'failed',
     ]);
     $bounced = SmsCampaignRecipient::create([
         'external_id' => (string) Str::uuid(),
         'sms_campaign_id' => $campaign->id,
-        'phone' => '+15552222',
         'status' => 'bounced',
     ]);
     $sent = SmsCampaignRecipient::create([
         'external_id' => (string) Str::uuid(),
         'sms_campaign_id' => $campaign->id,
-        'phone' => '+15553333',
         'status' => 'sent',
     ]);
 

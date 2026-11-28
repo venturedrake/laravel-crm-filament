@@ -1041,6 +1041,46 @@ return new class extends Migration
             });
         }
 
+        // The columns core's campaign tracking controllers write on a click
+        // (and an open), as in core's create_*_campaign_recipients stubs.
+        if (Schema::hasTable($prefix . 'email_campaign_recipients') && ! Schema::hasColumn($prefix . 'email_campaign_recipients', 'first_clicked_at')) {
+            Schema::table($prefix . 'email_campaign_recipients', function (Blueprint $table) {
+                $table->timestamp('first_opened_at')->nullable();
+                $table->timestamp('last_opened_at')->nullable();
+                $table->timestamp('first_clicked_at')->nullable();
+                $table->timestamp('last_clicked_at')->nullable();
+            });
+        }
+
+        // SmsCampaignService::materialiseRecipients() only picks subscribed
+        // phones, and SendSmsCampaignRecipient skips an unsubscribed one.
+        if (Schema::hasTable($prefix . 'phones') && ! Schema::hasColumn($prefix . 'phones', 'subscribed')) {
+            Schema::table($prefix . 'phones', function (Blueprint $table) {
+                $table->boolean('subscribed')->default(true);
+                $table->timestamp('unsubscribed_at')->nullable();
+            });
+        }
+
+        // The columns SmsCampaignService::materialiseRecipients(),
+        // SendSmsCampaignRecipient and the SMS click tracker write. The
+        // bootstrap schema's own `phone` column is dropped: core's table has
+        // none, and the attribute would shadow the recipient's phone() relation.
+        if (Schema::hasTable($prefix . 'sms_campaign_recipients') && ! Schema::hasColumn($prefix . 'sms_campaign_recipients', 'phone_id')) {
+            Schema::table($prefix . 'sms_campaign_recipients', function (Blueprint $table) {
+                $table->unsignedBigInteger('team_id')->nullable()->index();
+                $table->unsignedBigInteger('phone_id')->nullable()->index();
+                $table->unsignedBigInteger('person_id')->nullable()->index();
+                $table->timestamp('delivered_at')->nullable();
+                $table->timestamp('first_clicked_at')->nullable();
+                $table->timestamp('last_clicked_at')->nullable();
+                $table->string('clicksend_message_id')->nullable();
+            });
+
+            Schema::table($prefix . 'sms_campaign_recipients', function (Blueprint $table) {
+                $table->dropColumn('phone');
+            });
+        }
+
         if (! Schema::hasTable($prefix . 'monitor_checks')) {
             Schema::create($prefix . 'monitor_checks', function (Blueprint $table) {
                 $table->bigIncrements('id');

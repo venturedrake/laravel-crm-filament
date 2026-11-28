@@ -170,8 +170,8 @@ it('the EmailCampaign Top URLs widget aggregates clicks per URL for its campaign
 it('the SmsCampaign Top URLs widget aggregates clicks per URL for its campaign', function () {
     $campaign = SmsCampaign::create(['name' => 'S', 'body' => 'hi', 'status' => 'sent']);
 
-    $r1 = SmsCampaignRecipient::create(['sms_campaign_id' => $campaign->id, 'phone' => '+15555550100', 'status' => 'sent']);
-    $r2 = SmsCampaignRecipient::create(['sms_campaign_id' => $campaign->id, 'phone' => '+15555550101', 'status' => 'sent']);
+    $r1 = SmsCampaignRecipient::create(['sms_campaign_id' => $campaign->id, 'status' => 'sent']);
+    $r2 = SmsCampaignRecipient::create(['sms_campaign_id' => $campaign->id, 'status' => 'sent']);
 
     SmsCampaignClick::create(['sms_campaign_recipient_id' => $r1->id, 'original_url' => 'https://s.example/promo', 'clicked_at' => now()]);
     SmsCampaignClick::create(['sms_campaign_recipient_id' => $r2->id, 'original_url' => 'https://s.example/promo', 'clicked_at' => now()]);
