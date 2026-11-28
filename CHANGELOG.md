@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-11-29
+
+A security release of the panel, for `venturedrake/laravel-crm` 2.7.2. Campaign click links
+sent from the panel are now signed, so a click cannot be forged or used to redirect to another
+site.
+
 ### Upgrading
 
 - **Requires `venturedrake/laravel-crm` `~2.7.2`** (was `~2.7.1` at 1.5.1). Core 2.7.2 is a
@@ -1096,6 +1102,7 @@ These landed on `develop` after 1.0.0 and were never written up. They ship in 1.
 - Filament `^4.0 | ^5.0` (`filament/filament`, `filament/forms`, `filament/tables`)
 - `venturedrake/laravel-crm` `^2.0`
 
+[1.5.2]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.2
 [1.5.1]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.1
 [1.5.0]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.0
 [1.4.0]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.4.0
