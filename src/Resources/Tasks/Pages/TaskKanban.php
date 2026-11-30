@@ -6,6 +6,7 @@ use BackedEnum;
 use Filament\Resources\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
 use VentureDrake\LaravelCrm\Models\Task;
+use VentureDrake\LaravelCrm\Support\CrmTimezone;
 use VentureDrake\LaravelCrmFilament\Concerns\AuthorizesKanbanBoard;
 use VentureDrake\LaravelCrmFilament\Resources\Tasks\TaskResource;
 
@@ -28,7 +29,9 @@ class TaskKanban extends Page
      */
     public function getTasksByStatus(): array
     {
-        $today = today();
+        // due_at reads back in the CRM timezone (core 2.7.3), so "today" has
+        // to be the CRM calendar day too.
+        $today = CrmTimezone::now()->startOfDay();
         $tasks = Task::query()->orderByDesc('updated_at')->get();
 
         return [

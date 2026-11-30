@@ -11,9 +11,11 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.2` — any 2.7 release from 2.7.2 on. 2.7.2 is a security
-  release that signs email and SMS campaign click links, so a click cannot be forged or used to
-  redirect to another site. 2.7.1 was also a security release: the panel uploads attachments
+- `venturedrake/laravel-crm` `~2.7.3` — any 2.7 release from 2.7.3 on. 2.7.3 is a bug-fix
+  release: it reads task start and due times in the CRM timezone (`Support\CrmTimezone`), and
+  the panel's task forms, tabs, board, calendar and widgets use the same clock. 2.7.2 is a
+  security release that signs email and SMS campaign click links, so a click cannot be forged or
+  used to redirect to another site. 2.7.1 was also a security release: the panel uploads attachments
   through core's `Support\AttachmentUpload`, which 2.7.1 added. It checks the type and size, and stores files on a private disk
   (`laravel-crm.attachments.disk`). Before deploying, set Livewire's `temporary_file_upload.disk`
   to a private disk; see core's

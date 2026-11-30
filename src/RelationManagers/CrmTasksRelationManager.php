@@ -9,6 +9,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use VentureDrake\LaravelCrm\Models\Task;
 use VentureDrake\LaravelCrmFilament\Concerns\RollsUpRelatedActivity;
+use VentureDrake\LaravelCrmFilament\Support\CrmTaskTime;
 
 class CrmTasksRelationManager extends TasksRelationManager
 {
@@ -59,11 +60,12 @@ class CrmTasksRelationManager extends TasksRelationManager
                     ->columnSpanFull(),
                 // core's TaskService writes start_at unconditionally, so this
                 // field has to exist or every save through here clears it.
-                Forms\Components\DateTimePicker::make('start_at')
+                // Both run on the CRM clock (core 2.7.3), see CrmTaskTime.
+                CrmTaskTime::picker('start_at')
                     ->label(__('laravel-crm-filament::labels.fields.when_does_it_start'))
                     ->seconds(false)
                     ->minutesStep(15),
-                Forms\Components\DateTimePicker::make('due_at')
+                CrmTaskTime::picker('due_at')
                     ->label(__('laravel-crm-filament::labels.fields.whens_it_due'))
                     ->seconds(false)
                     // Same rule as core 2.7.0: only compare when a start was

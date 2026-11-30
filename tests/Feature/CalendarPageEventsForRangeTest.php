@@ -35,8 +35,10 @@ it('applies Carbon::parse + whereBetween + limit(1000) to each of the four queri
     expect($source)->toContain('Carbon::parse($start)');
     expect($source)->toContain('Carbon::parse($end)');
 
-    // due_at whereBetween for Task.
-    expect($source)->toContain("whereBetween('due_at', [\$startCarbon, \$endCarbon])");
+    // due_at whereBetween for Task, bound on the CRM clock (core 2.7.3 stores
+    // task times as CRM wall time; see TaskCrmTimezoneTest).
+    expect($source)->toContain('$window = [CrmTimezone::wallClock($startCarbon), CrmTimezone::wallClock($endCarbon)];');
+    expect($source)->toContain("whereBetween('due_at', \$window)");
 
     // start_at whereBetween applied inside the Call/Meeting/Lunch shared loop.
     expect($source)->toContain("whereBetween('start_at', [\$startCarbon, \$endCarbon])");

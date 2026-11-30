@@ -7,6 +7,8 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 use VentureDrake\LaravelCrm\Models\Task;
+use VentureDrake\LaravelCrm\Support\CrmTimezone;
+use VentureDrake\LaravelCrmFilament\Support\CrmTaskTime;
 
 class TasksDueTodayList extends TableWidget
 {
@@ -42,7 +44,7 @@ class TasksDueTodayList extends TableWidget
             ]))
             ->columns([
                 Tables\Columns\TextColumn::make('name')->limit(60)->wrap(),
-                Tables\Columns\TextColumn::make('due_at')->dateTime()->label(__('laravel-crm-filament::labels.money.due')),
+                Tables\Columns\TextColumn::make('due_at')->dateTime()->timezone(CrmTimezone::name())->label(__('laravel-crm-filament::labels.money.due')),
                 Tables\Columns\TextColumn::make('assignedToUser.name')->label(__('laravel-crm-filament::labels.fields.assignee'))->placeholder('Unassigned'),
                 Tables\Columns\TextColumn::make('taskable_type')
                     ->label(__('laravel-crm-filament::labels.fields.linked_to'))
@@ -56,7 +58,7 @@ class TasksDueTodayList extends TableWidget
     {
         return Task::query()
             ->whereNull('completed_at')
-            ->where('due_at', '<', now())
+            ->where('due_at', '<', CrmTaskTime::now())
             ->count();
     }
 }

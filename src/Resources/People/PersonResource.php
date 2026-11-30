@@ -17,6 +17,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use VentureDrake\LaravelCrm\Models\Person;
+use VentureDrake\LaravelCrm\Support\CrmTimezone;
 use VentureDrake\LaravelCrmFilament\Concerns\ContactFieldsSchema;
 use VentureDrake\LaravelCrmFilament\Concerns\ExportsCsv;
 use VentureDrake\LaravelCrmFilament\Concerns\HasCrmCustomFieldEntries;
@@ -174,7 +175,8 @@ class PersonResource extends Resource
                 Tables\Columns\TextColumn::make('next_activity')
                     ->label(__('laravel-crm-filament::labels.fields.next_activity'))
                     ->state(fn ($record) => NextActivity::for($record))
-                    ->dateTime(),
+                    ->dateTime()
+                    ->timezone(CrmTimezone::name()),
 
                 Tables\Columns\TextColumn::make('ownerUser.name')
                     ->label(__('laravel-crm-filament::labels.fields.owner'))

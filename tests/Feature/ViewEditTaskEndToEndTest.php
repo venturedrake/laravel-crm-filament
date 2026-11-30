@@ -173,7 +173,8 @@ it('TaskResource form declares the 5 AC-named fields in the schema', function ()
     // on the EditTask page, they're pre-filled + editable.
     expect($source)->toContain("TextInput::make('name')")
         ->and($source)->toContain("Textarea::make('description')")
-        ->and($source)->toContain("DateTimePicker::make('due_at')")
+        // On the CRM clock since core 2.7.3, see CrmTaskTime::picker().
+        ->and($source)->toContain("CrmTaskTime::picker('due_at')")
         ->and($source)->toContain("Select::make('user_owner_id')")
         ->and($source)->toContain("Select::make('user_assigned_id')");
 });

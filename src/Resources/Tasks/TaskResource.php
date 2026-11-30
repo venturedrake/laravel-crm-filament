@@ -26,6 +26,7 @@ use VentureDrake\LaravelCrmFilament\Resources\Tasks\Pages\EditTask;
 use VentureDrake\LaravelCrmFilament\Resources\Tasks\Pages\ListTasks;
 use VentureDrake\LaravelCrmFilament\Resources\Tasks\Pages\TaskKanban;
 use VentureDrake\LaravelCrmFilament\Resources\Tasks\Pages\ViewTask;
+use VentureDrake\LaravelCrmFilament\Support\CrmTaskTime;
 
 class TaskResource extends Resource
 {
@@ -73,13 +74,14 @@ class TaskResource extends Resource
 
             // core's TaskService::create()/update() write 'start_at' from the
             // request unconditionally, so a form without this field silently
-            // clears it on every save. See TaskStartAtTest.
-            Forms\Components\DateTimePicker::make('start_at')
+            // clears it on every save. See TaskStartAtTest. Both pickers run on
+            // the CRM clock (core 2.7.3), see CrmTaskTime.
+            CrmTaskTime::picker('start_at')
                 ->label(__('laravel-crm-filament::labels.money.start_at'))
                 ->seconds(false)
                 ->minutesStep(15),
 
-            Forms\Components\DateTimePicker::make('due_at')
+            CrmTaskTime::picker('due_at')
                 ->label(__('laravel-crm-filament::labels.money.due_at'))
                 // Only compare against a start the user actually entered, as
                 // core 2.7.0 does (`after_or_equal:start_at` when start_at is

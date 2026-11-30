@@ -10,6 +10,7 @@ use VentureDrake\LaravelCrm\Models\Call;
 use VentureDrake\LaravelCrm\Models\Lunch;
 use VentureDrake\LaravelCrm\Models\Meeting;
 use VentureDrake\LaravelCrm\Models\Task;
+use VentureDrake\LaravelCrm\Support\CrmTimezone;
 use VentureDrake\LaravelCrmFilament\Concerns\AuthorizesCrmSettingsPage;
 use VentureDrake\LaravelCrmFilament\Concerns\FiltersBoardByOwner;
 use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
@@ -71,11 +72,14 @@ class CalendarPage extends Page
         if ($this->typeFilters['task'] ?? false) {
             // A task that starts before the window but is due inside it (or the
             // reverse) still belongs on the calendar, so match on either end of
-            // the span rather than on due_at alone.
+            // the span rather than on due_at alone. Both columns hold CRM
+            // wall-clock time (core 2.7.3), so the window is bound on that clock.
+            $window = [CrmTimezone::wallClock($startCarbon), CrmTimezone::wallClock($endCarbon)];
+
             $tasks = Task::query()
-                ->where(function ($q) use ($startCarbon, $endCarbon) {
-                    $q->whereBetween('due_at', [$startCarbon, $endCarbon])
-                        ->orWhereBetween('start_at', [$startCarbon, $endCarbon]);
+                ->where(function ($q) use ($window) {
+                    $q->whereBetween('due_at', $window)
+                        ->orWhereBetween('start_at', $window);
                 })
                 ->when($this->ownerFilter, fn ($q) => $q->where('user_owner_id', $this->ownerFilter))
                 ->limit(1000)
@@ -173,7 +177,9 @@ class CalendarPage extends Page
 
                 $record->forceFill($attributes)->save();
             } else {
-                $record->forceFill(['due_at' => $newDate])->save();
+                // A Carbon, so core's CrmLocalDateTime cast converts it to CRM
+                // wall time; an offset-less string would be stored as typed.
+                $record->forceFill(['due_at' => Carbon::parse($newDate)])->save();
             }
         } else {
             $record->forceFill(['start_at' => $newDate])->save();

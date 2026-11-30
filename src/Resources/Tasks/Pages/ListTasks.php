@@ -8,6 +8,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use VentureDrake\LaravelCrm\Models\Task;
 use VentureDrake\LaravelCrmFilament\Resources\Tasks\TaskResource;
+use VentureDrake\LaravelCrmFilament\Support\CrmTaskTime;
 
 class ListTasks extends ListRecords
 {
@@ -25,12 +26,12 @@ class ListTasks extends ListRecords
             'open' => Tab::make('Open')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('completed_at')),
             'today' => Tab::make('Today')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('completed_at')->whereDate('due_at', today()))
-                ->badge(fn () => Task::query()->whereNull('completed_at')->whereDate('due_at', today())->count() ?: null)
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('completed_at')->whereDate('due_at', CrmTaskTime::today()))
+                ->badge(fn () => Task::query()->whereNull('completed_at')->whereDate('due_at', CrmTaskTime::today())->count() ?: null)
                 ->badgeColor('warning'),
             'overdue' => Tab::make('Overdue')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('completed_at')->whereDate('due_at', '<', today()))
-                ->badge(fn () => Task::query()->whereNull('completed_at')->whereDate('due_at', '<', today())->count() ?: null)
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('completed_at')->whereDate('due_at', '<', CrmTaskTime::today()))
+                ->badge(fn () => Task::query()->whereNull('completed_at')->whereDate('due_at', '<', CrmTaskTime::today())->count() ?: null)
                 ->badgeColor('danger'),
             'completed' => Tab::make('Completed')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNotNull('completed_at')),

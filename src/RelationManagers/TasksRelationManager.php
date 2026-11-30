@@ -11,7 +11,9 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use VentureDrake\LaravelCrm\Support\CrmTimezone;
 use VentureDrake\LaravelCrmFilament\Concerns\LogsCrmActivity;
+use VentureDrake\LaravelCrmFilament\Support\CrmTaskTime;
 
 class TasksRelationManager extends RelationManager
 {
@@ -33,11 +35,12 @@ class TasksRelationManager extends RelationManager
             Grid::make(3)->schema([
                 // Omitting start_at here would clear it on every edit — core's
                 // TaskService::update() writes $request->start_at unconditionally.
-                Forms\Components\DateTimePicker::make('start_at')
+                // Both run on the CRM clock (core 2.7.3), see CrmTaskTime.
+                CrmTaskTime::picker('start_at')
                     ->label(__('laravel-crm-filament::labels.money.start_at'))
                     ->seconds(false)
                     ->minutesStep(15),
-                Forms\Components\DateTimePicker::make('due_at')
+                CrmTaskTime::picker('due_at')
                     ->label(__('laravel-crm-filament::labels.money.due'))
                     ->seconds(false)
                     // Same rule as core 2.7.0: only compare when a start was
@@ -70,7 +73,7 @@ class TasksRelationManager extends RelationManager
                     ->boolean()
                     ->getStateUsing(fn ($record) => filled($record->completed_at)),
                 Tables\Columns\TextColumn::make('name')->limit(60)->wrap(),
-                Tables\Columns\TextColumn::make('due_at')->dateTime()->sortable(),
+                Tables\Columns\TextColumn::make('due_at')->dateTime()->timezone(CrmTimezone::name())->sortable(),
                 Tables\Columns\TextColumn::make('assignedToUser.name')
                     ->label(__('laravel-crm-filament::labels.fields.assignee'))
                     ->toggleable(),

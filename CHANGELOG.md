@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.3`** (was `~2.7.2` at 1.5.2). The panel calls
+  `Support\CrmTimezone`, which core added in 2.7.3, and its task pickers are only correct with
+  core's new `Casts\CrmLocalDateTime`. Update the packages and run the panel's update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.3.
+  Without it the system check reports the database as behind the code.
+- **If the host also serves core's own UI, republish core's assets** with
+  `php artisan laravelcrm:upgrade` (the composer hook normally does this). Core 2.7.3 ships a new
+  JavaScript build, and money inputs in core's UI do not save until it is published. See core's
+  [2.7.3 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#273).
+- **Task times now display in the CRM timezone** (the `timezone` setting) wherever it differs
+  from `app.timezone`. Stored data is not changed. Installs whose two timezones are the same
+  see no difference.
+
+### Fixed
+
+- **Saving a task could move it by the difference between the CRM and app timezones.** Core
+  2.7.3 reads `start_at` and `due_at` as CRM wall-clock time, but the panel's pickers showed them
+  converted to the app timezone. Opening a task and saving it unchanged stored that shifted time,
+  so the task moved by the offset on every save. The pickers on the task resource and both task
+  relation managers now show and accept CRM wall time, as core's `datetime-local` inputs do.
+- **The task Today and Overdue tabs, the task board columns, the dashboard's overdue count, the
+  Next activity column on people and organizations, and the calendar's task range compared
+  against the app clock.** Near midnight, or across a large offset, tasks landed on the wrong day
+  or were counted as overdue too late. They now use the CRM clock, as core's dashboard and
+  reminders do. Task date columns in tables show CRM time.
+
 ## [1.5.2] - 2026-11-29
 
 A security release of the panel, for `venturedrake/laravel-crm` 2.7.2. Campaign click links
