@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.4`** (was `~2.7.3` at 1.5.3). Core 2.7.4 is a
+  bug-fix release. Update the packages and run the panel's update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.4.
+  Without it the system check reports the database as behind the code. There is nothing to
+  republish. See core's
+  [2.7.4 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#274).
+  If you are coming from a release before 1.5.3, also follow the 1.5.3 notes below.
+
+### Fixed
+
+- **Core's dashboard (`/crm`, if the host also serves core's UI) hung, or threw on PHP 8.5, when
+  the host app calls `Date::use(CarbonImmutable::class)`.** This is fixed in core 2.7.4. No panel
+  code changed: the panel's own chart widgets already advance their date cursor by reassignment
+  and were not affected.
+
 ## [1.5.3] - 2026-11-30
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.3, a bug-fix release.
