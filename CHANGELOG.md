@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-06
+
+A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.5, which, like 2.7.4, is a
+bug-fix release. The Activity feed and the Activity timeline on a record now print times on the
+CRM clock, in your date and time format settings.
+
 ### Upgrading
 
 - **Requires `venturedrake/laravel-crm` `~2.7.5`** (was `~2.7.3` at 1.5.3; the panel was never
@@ -1192,6 +1198,7 @@ These landed on `develop` after 1.0.0 and were never written up. They ship in 1.
 - Filament `^4.0 | ^5.0` (`filament/filament`, `filament/forms`, `filament/tables`)
 - `venturedrake/laravel-crm` `^2.0`
 
+[1.5.4]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.4
 [1.5.3]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.3
 [1.5.2]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.2
 [1.5.1]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.1
