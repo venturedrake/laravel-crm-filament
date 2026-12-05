@@ -27,7 +27,7 @@
         </div>
         <div class="crm-timeline-body">
             <div class="crm-timeline-title">{{ $title }}</div>
-            <div class="crm-timeline-subtitle">{{ $activity->created_at?->format('m/d/Y h:i A') }}</div>
+            <div class="crm-timeline-subtitle">{{ $activity->created_at ? \VentureDrake\LaravelCrm\Support\CrmTimezone::formatDateTime($activity->created_at) : '' }}</div>
             @if ($related ?? false)
                 <div class="crm-card-badges">
                     @include('laravel-crm-filament::partials.crm-related-badge', ['related' => true])

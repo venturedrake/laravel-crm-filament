@@ -11,9 +11,12 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.4` — any 2.7 release from 2.7.4 on. 2.7.4 is a bug-fix
-  release: core's own dashboard no longer hangs (or throws on PHP 8.5) when the host app uses
-  immutable dates (`Date::use(CarbonImmutable::class)`). 2.7.3 was also a bug-fix release: it
+- `venturedrake/laravel-crm` `~2.7.5` — any 2.7 release from 2.7.5 on. 2.7.5 is a bug-fix
+  release: activity timestamps use the CRM timezone and the `date_format` and `time_format`
+  settings (`CrmTimezone::formatDateTime()`, which the panel's Activity feed and timeline also
+  use), and core's own UI saves Unallocated tasks. 2.7.4 was also a bug-fix release: core's own
+  dashboard no longer hangs (or throws on PHP 8.5) when the host app uses immutable dates
+  (`Date::use(CarbonImmutable::class)`). 2.7.3 was also a bug-fix release: it
   reads task start and due times in the CRM timezone (`Support\CrmTimezone`), and the panel's
   task forms, tabs, board, calendar and widgets use the same clock. 2.7.2 is a security release
   that signs email and SMS campaign click links, so a click cannot be forged or used to redirect

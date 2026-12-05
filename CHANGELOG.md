@@ -9,21 +9,48 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Upgrading
 
-- **Requires `venturedrake/laravel-crm` `~2.7.4`** (was `~2.7.3` at 1.5.3). Core 2.7.4 is a
-  bug-fix release. Update the packages and run the panel's update command:
+- **Requires `venturedrake/laravel-crm` `~2.7.5`** (was `~2.7.3` at 1.5.3; the panel was never
+  released against 2.7.4). Core 2.7.4 and 2.7.5 are bug-fix releases. The panel now calls
+  `Support\CrmTimezone::formatDateTime()`, which core added in 2.7.5, so 2.7.5 is a hard minimum.
+  Update the packages and run the panel's update command:
 
   ```bash
   composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
   php artisan laravelcrm:filament-update
   ```
 
-  There are no migrations, but the command advances core's `db_version` marker to 2.7.4.
-  Without it the system check reports the database as behind the code. There is nothing to
-  republish. See core's
-  [2.7.4 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#274).
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.5.
+  Without it the system check reports the database as behind the code. See core's
+  [2.7.5 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#275).
   If you are coming from a release before 1.5.3, also follow the 1.5.3 notes below.
 
+- **Activity timestamps look different.** The Activity feed and the Activity timeline on a record
+  now print the time on the CRM clock, in your `date_format` and `time_format` settings (see Fixed
+  below). If you published the panel's views (`laravel-crm-filament-views`), republish
+  `crm-activity.blade.php`, or apply the same change to your copy. A published view takes
+  precedence and keeps the old format:
+
+  ```bash
+  php artisan vendor:publish --tag=laravel-crm-filament-views --force
+  ```
+
+  `--force` overwrites every published panel view, so re-apply any of your own edits afterwards.
+
 ### Fixed
+
+- **The Activity feed and the Activity timeline on a record printed times in the app timezone, in
+  a hard-coded `m/d/Y h:i A` format.** They now use the CRM timezone and the `date_format` and
+  `time_format` settings (default `Y-m-d g:i A`), through core 2.7.5's
+  `CrmTimezone::formatDateTime()`. With the app on UTC and the CRM on Australia/Sydney, an activity
+  logged at 14:00 UTC on 30 Nov showed as `11/30/2026 02:00 PM`. It now shows as
+  `2026-12-01 1:00 AM`, the date and time in Sydney. The Activity tables (the Activities resource,
+  the table-style Activity tab and the Recent activity widget) are unchanged, as are the times
+  printed on note, call, meeting and lunch cards.
+
+- **In core's own UI, saving a task as Unallocated failed** (if the host also serves core's UI).
+  Core's user selects posted `0` for "Unallocated", and the `users` foreign key rejected it. This is
+  fixed in core 2.7.5. No panel code changed: the panel's owner and assignee selects send no value
+  for an empty choice, and an unallocated task saves with no owner or assignee, as before.
 
 - **Core's dashboard (`/crm`, if the host also serves core's UI) hung, or threw on PHP 8.5, when
   the host app calls `Date::use(CarbonImmutable::class)`.** This is fixed in core 2.7.4. No panel
