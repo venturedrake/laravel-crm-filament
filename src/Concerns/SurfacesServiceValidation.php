@@ -5,21 +5,30 @@ namespace VentureDrake\LaravelCrmFilament\Concerns;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Validation\ValidationException;
+use VentureDrake\LaravelCrm\Exceptions\XeroPushFailed;
+use VentureDrake\LaravelCrmFilament\Support\XeroPushNotification;
 
 /**
- * Show a ValidationException thrown by a core service on a Filament page.
+ * Show a save that a core service refused on a Filament page.
  *
- * Core 2.7.0's services refuse some saves themselves: a locked quote
- * (`quote`), repricing a paid invoice (`line_items`), a delivery line raised
- * past its order line (`products.N.quantity`) and a lead that is already
- * converted (`lead_id`). Those keys are not under the form's `data.*` state
- * path, so Livewire put them in the error bag where no field shows them and
- * the save looked like it did nothing.
+ * Core 2.7.0's services refuse some saves themselves with a
+ * ValidationException: a locked quote (`quote`), repricing a paid invoice
+ * (`line_items`), a delivery line raised past its order line
+ * (`products.N.quantity`) and a lead that is already converted (`lead_id`).
+ * Those keys are not under the form's `data.*` state path, so Livewire put
+ * them in the error bag where no field shows them and the save looked like it
+ * did nothing.
  *
- * The first message goes out as a danger notification, and the page halts
- * with the transaction rolled back, so nothing the save did before the
- * service refused it (contacts linked, custom fields written) is kept. Use
- * it on pages with `$hasDatabaseTransactions = true`.
+ * Core 2.7.6's InvoiceService and PurchaseOrderService also push a new
+ * document to Xero inside the save, and throw XeroPushFailed when Xero
+ * rejects it or cannot be reached. Its message already says the document was
+ * not saved, and why.
+ *
+ * Either way the message goes out as a danger notification, and the page
+ * halts with the transaction rolled back, so nothing the save did before the
+ * service refused it (contacts linked, custom fields written) is kept and the
+ * form keeps what was entered. Use it on pages with
+ * `$hasDatabaseTransactions = true`.
  */
 trait SurfacesServiceValidation
 {
@@ -41,6 +50,10 @@ trait SurfacesServiceValidation
                 ->title(self::firstServiceValidationMessage($exception))
                 ->persistent()
                 ->send();
+
+            throw (new Halt)->rollBackDatabaseTransaction();
+        } catch (XeroPushFailed $exception) {
+            XeroPushNotification::refused($exception);
 
             throw (new Halt)->rollBackDatabaseTransaction();
         }

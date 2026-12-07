@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Services\SettingService;
 use VentureDrake\LaravelCrm\Support\PdfContactDetails;
 use VentureDrake\LaravelCrm\Support\PdfLogo;
 use VentureDrake\LaravelCrm\Support\PdfTemplateRegistry;
 use VentureDrake\LaravelCrm\Support\PortalTeam;
+use VentureDrake\LaravelCrm\Support\XeroInvoiceDocument;
 
 /**
  * One place where a CRM document becomes a PDF.
@@ -38,6 +40,10 @@ use VentureDrake\LaravelCrm\Support\PortalTeam;
  *    chosen template for purchase orders.
  *  - The storage path and filename strings, which are byte-identical to what
  *    they replace. The mailers look for their attachment at exactly that path.
+ *
+ * An invoice in Xero is the exception to rendering here at all: core 2.7.6
+ * serves Xero's own PDF for it (XeroInvoiceDocument), named after Xero's
+ * invoice number, and so does this.
  */
 class CrmPdf
 {
@@ -250,6 +256,15 @@ class CrmPdf
     public static function filename(Model $record, string $type): string
     {
         $prefix = self::FILENAME_PREFIXES[$type] ?? $type;
+
+        // Named like core 2.7.6's InvoiceController::pdfFilename() and
+        // InvoiceSend: Xero's number when the invoice is in Xero. A Xero
+        // number can carry any prefix, "/" included, so it is cut down to
+        // characters that are safe in a path.
+        if ($type === 'invoice' && $record instanceof Invoice && filled($xeroNumber = $record->xeroInvoice()->value('number'))) {
+            return $prefix . '-' . preg_replace('/[^a-z0-9._-]+/', '-', strtolower((string) $xeroNumber)) . '.pdf';
+        }
+
         $numberAttribute = self::NUMBER_ATTRIBUTES[$type] ?? 'id';
 
         return $prefix . '-' . strtolower((string) ($record->{$numberAttribute} ?? $record->external_id)) . '.pdf';
@@ -274,6 +289,15 @@ class CrmPdf
         File::ensureDirectoryExists(storage_path('app/' . $relativeDir));
 
         $pdfRelative = 'app/' . $relativeDir . '/' . self::filename($record, $type);
+
+        // An invoice in Xero is Xero's own PDF, as core 2.7.6 serves it for
+        // preview, download and Send. The CRM's is the fallback when Xero is
+        // not connected or does not hand it over.
+        if ($type === 'invoice' && $record instanceof Invoice && ($xeroPdf = XeroInvoiceDocument::pdf($record)) !== null) {
+            File::put(storage_path($pdfRelative), $xeroPdf);
+
+            return $pdfRelative;
+        }
 
         // Pinned across viewFor() as well as viewData(): the template choice
         // falls back to the `pdf_template_{type}` setting, which is as

@@ -11,6 +11,7 @@ use VentureDrake\LaravelCrm\Services\PersonService;
 use VentureDrake\LaravelCrmFilament\Concerns\SurfacesServiceValidation;
 use VentureDrake\LaravelCrmFilament\Resources\Invoices\InvoiceResource;
 use VentureDrake\LaravelCrmFilament\Support\FormPayload;
+use VentureDrake\LaravelCrmFilament\Support\XeroPushNotification;
 
 class CreateInvoice extends CreateRecord
 {
@@ -33,9 +34,18 @@ class CreateInvoice extends CreateRecord
         // contacts of each other, as core 2.5.0 does (#94).
         app(PersonService::class)->linkToOrganization($person, $organization);
 
+        // Resolved once, so the Xero push warning can be read off the same
+        // instance after create().
+        $invoiceService = app(InvoiceService::class);
+
+        // Core 2.7.6 pushes the new document to Xero inside the save: a
+        // rejection rolls everything back and is shown by the trait.
         $record = $this->surfacingServiceValidation(
-            fn () => app(InvoiceService::class)->create(FormPayload::wrap($data), $person, $organization),
+            fn () => $invoiceService->create(FormPayload::wrap($data), $person, $organization),
         );
+
+        // Saved, but not sent to Xero (`laravel-crm.xero.require_push` off).
+        XeroPushNotification::warning($invoiceService->xeroPushWarning());
 
         InvoiceResource::saveCrmCustomFields($data, $record);
 

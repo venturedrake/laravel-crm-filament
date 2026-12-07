@@ -4,12 +4,14 @@ namespace VentureDrake\LaravelCrmFilament\Resources\Orders\Pages\Concerns;
 
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use VentureDrake\LaravelCrm\Exceptions\XeroPushFailed;
 use VentureDrake\LaravelCrm\Models\InvoiceLine;
 use VentureDrake\LaravelCrm\Models\Order;
 use VentureDrake\LaravelCrm\Services\InvoiceService;
 use VentureDrake\LaravelCrmFilament\Resources\Invoices\InvoiceResource;
 use VentureDrake\LaravelCrmFilament\Support\FormPayload;
 use VentureDrake\LaravelCrmFilament\Support\OrderDrawdownPrefill;
+use VentureDrake\LaravelCrmFilament\Support\XeroPushNotification;
 
 /**
  * Convert-to-Invoice action on Order view page. Offered while any order line
@@ -45,11 +47,19 @@ trait HasOrderConvertToInvoiceAction
 
                 $payload = $this->buildInvoicePayloadFromOrder($record);
 
-                $invoice = $invoiceService->create(
-                    FormPayload::wrap($payload),
-                    $record->person,
-                    $record->organization,
-                );
+                // Core 2.7.6 pushes the invoice to Xero inside the save; a
+                // refusal rolls it back, so nothing was created.
+                try {
+                    $invoice = $invoiceService->create(
+                        FormPayload::wrap($payload),
+                        $record->person,
+                        $record->organization,
+                    );
+                } catch (XeroPushFailed $e) {
+                    XeroPushNotification::refused($e);
+
+                    return;
+                }
 
                 $url = InvoiceResource::getUrl('view', ['record' => $invoice]);
 
@@ -63,6 +73,8 @@ trait HasOrderConvertToInvoiceAction
                             ->url($url),
                     ])
                     ->send();
+
+                XeroPushNotification::warning($invoiceService->xeroPushWarning());
             });
     }
 

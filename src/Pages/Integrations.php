@@ -77,15 +77,28 @@ class Integrations extends Page implements HasForms
     }
 
     /**
-     * The four Xero sync toggles base exposes, in base's own order — see
+     * The five Xero sync toggles base exposes, in base's own order — see
      * vendor/venturedrake/laravel-crm/src/Livewire/Settings/Integrations/Xero/XeroConnect.php
-     * (contacts / products / quotes / invoices).
+     * (contacts / products / quotes / invoices / purchase orders).
      */
     public const KEYS = [
         'xero_contacts' => 'Sync contacts to Xero',
         'xero_products' => 'Sync products to Xero',
         'xero_quotes' => 'Sync quotes to Xero',
-        'xero_invoices' => 'Sync invoices to Xero',
+        'xero_invoices' => 'Push new invoices to Xero',
+        'xero_purchase_orders' => 'Push new purchase orders to Xero',
+    ];
+
+    /**
+     * Toggles that count as on when the setting was never saved. Core 2.7.6
+     * pushes a new invoice or purchase order to Xero unless its setting is
+     * switched off (XeroDocumentPush::appliesTo()), so the form must show
+     * them on too, or saving it would switch them off unseen. The rest stay
+     * off by default, as in core's XeroConnect.
+     */
+    public const DEFAULT_ON_KEYS = [
+        'xero_invoices',
+        'xero_purchase_orders',
     ];
 
     /**
@@ -98,9 +111,23 @@ class Integrations extends Page implements HasForms
     {
         $settings = app('laravel-crm.settings');
         foreach (array_keys(static::KEYS) as $key) {
-            $this->data[$key] = (bool) $settings->get($key);
+            $this->data[$key] = static::settingIsOn($settings->get($key), $key);
         }
         $this->form->fill($this->data);
+    }
+
+    /**
+     * A stored setting as a toggle state. Never saved (null) is on for
+     * DEFAULT_ON_KEYS, off otherwise; a saved value is read the way core
+     * reads it.
+     */
+    public static function settingIsOn(mixed $value, string $key): bool
+    {
+        if ($value === null) {
+            return in_array($key, static::DEFAULT_ON_KEYS, true);
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     public function form(Schema $schema): Schema
@@ -127,7 +154,16 @@ class Integrations extends Page implements HasForms
                         Toggle::make('xero_contacts')->label(static::KEYS['xero_contacts']),
                         Toggle::make('xero_products')->label(static::KEYS['xero_products']),
                         Toggle::make('xero_quotes')->label(static::KEYS['xero_quotes']),
-                        Toggle::make('xero_invoices')->label(static::KEYS['xero_invoices']),
+                        // While on, core 2.7.6 saves a new document only
+                        // when Xero accepts it.
+                        Toggle::make('xero_invoices')->label(static::KEYS['xero_invoices'])
+                            ->helperText(__('laravel-crm-filament::labels.integrations.xero_push_document_hint', [
+                                'document' => __('laravel-crm-filament::labels.integrations.xero_document_invoice'),
+                            ])),
+                        Toggle::make('xero_purchase_orders')->label(static::KEYS['xero_purchase_orders'])
+                            ->helperText(__('laravel-crm-filament::labels.integrations.xero_push_document_hint', [
+                                'document' => __('laravel-crm-filament::labels.integrations.xero_document_purchase_order'),
+                            ])),
                     ])
                     ->visible($connected),
                 Section::make('XeroConnect')->heading(__('laravel-crm-filament::labels.sections.xero'))

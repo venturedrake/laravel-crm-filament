@@ -16,6 +16,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Response;
+use VentureDrake\LaravelCrm\Exceptions\XeroPushFailed;
 use VentureDrake\LaravelCrm\Models\DeliveryProduct;
 use VentureDrake\LaravelCrm\Models\Order;
 use VentureDrake\LaravelCrm\Models\OrderProduct;
@@ -65,6 +66,7 @@ use VentureDrake\LaravelCrmFilament\Support\FormPayload;
 use VentureDrake\LaravelCrmFilament\Support\LineItemVariation;
 use VentureDrake\LaravelCrmFilament\Support\MoneyForm;
 use VentureDrake\LaravelCrmFilament\Support\OrderDrawdownPrefill;
+use VentureDrake\LaravelCrmFilament\Support\XeroPushNotification;
 
 class OrderResource extends Resource
 {
@@ -585,11 +587,19 @@ class OrderResource extends Resource
             ->action(function (Order $record, PurchaseOrderService $purchaseOrderService): void {
                 $payload = static::buildPurchaseOrderPayloadFromOrderStatic($record);
 
-                $purchaseOrder = $purchaseOrderService->create(
-                    FormPayload::wrap($payload),
-                    $record->person,
-                    $record->organization,
-                );
+                // Core 2.7.6 pushes the purchase order to Xero inside the
+                // save; a refusal rolls it back, so nothing was created.
+                try {
+                    $purchaseOrder = $purchaseOrderService->create(
+                        FormPayload::wrap($payload),
+                        $record->person,
+                        $record->organization,
+                    );
+                } catch (XeroPushFailed $e) {
+                    XeroPushNotification::refused($e);
+
+                    return;
+                }
 
                 $url = PurchaseOrderResource::getUrl('view', ['record' => $purchaseOrder]);
 
@@ -603,6 +613,8 @@ class OrderResource extends Resource
                             ->url($url),
                     ])
                     ->send();
+
+                XeroPushNotification::warning($purchaseOrderService->xeroPushWarning());
             });
     }
 

@@ -575,6 +575,9 @@ return [
         'clicksend_description' => 'Connectez ClickSend pour envoyer des campagnes SMS depuis le CRM.',
         'clicksend_signup_prefix' => 'Vous n\'avez pas de compte ClickSend ? Inscrivez-vous sur',
         'clicksend_sender_id_hint' => 'Numéro de téléphone ou identifiant alphanumérique. Laissez vide pour utiliser la valeur par défaut globale.',
+        'xero_push_document_hint' => 'Tant que cette option est activée, un nouveau document (:document) n\'est enregistré que si Xero l\'accepte. Si Xero le refuse ou est injoignable, rien n\'est enregistré et la raison est affichée. Avec LARAVEL_CRM_XERO_REQUIRE_PUSH=false, le document est enregistré quand même, avec un avertissement.',
+        'xero_document_invoice' => 'facture',
+        'xero_document_purchase_order' => 'bon de commande',
     ],
 
     'xero' => [
@@ -690,6 +693,8 @@ return [
         'nothing_left_to_deliver_body' => 'Toutes les lignes de cette commande ont déjà été livrées intégralement : il n\'y a donc rien à mettre sur une nouvelle livraison.',
         'nothing_left_to_invoice' => 'Plus rien à facturer',
         'nothing_left_to_invoice_body' => 'Toutes les lignes de cette commande ont déjà été facturées intégralement : il n\'y a donc rien à mettre sur une nouvelle facture.',
+        'purchase_orders_stopped_at_xero' => ':count bon(s) de commande créé(s), puis Xero a refusé le suivant',
+        'purchase_orders_stopped_at_xero_body' => 'Les bons de commande déjà créés sont conservés, car ils sont déjà dans Xero. Les autres n\'ont pas été créés. :reason',
     ],
 
     // Dashboard widgets — stat labels, chart titles, task list, doughnut slices, and heading period suffix

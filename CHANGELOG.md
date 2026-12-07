@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.6. Core 2.7.6 is a bug-fix
+release, but it changes what happens when Xero is connected. A new invoice or purchase order is
+saved only if Xero accepts it. An invoice that is in Xero uses Xero's PDF and online link.
+
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.6`** (was `~2.7.5` at 1.5.4). The panel now uses
+  `Exceptions\XeroPushFailed` and `Support\XeroInvoiceDocument`, which core added in 2.7.6, so
+  2.7.6 is a hard minimum. Update the packages and run the panel's update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.6.
+  Without it the system check reports the database as behind the code. See core's
+  [2.7.6 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#276).
+  If you are coming from a release before 1.5.4, also follow the 1.5.4 notes below.
+
+- **With Xero connected, check both document toggles on Settings → Integrations.** Core 2.7.6
+  reads `xero_invoices` to decide whether a new invoice is pushed to Xero, and the new
+  `xero_purchase_orders` for purchase orders. A setting that was never saved counts as on.
+  Earlier panel releases showed "Sync invoices to Xero" as off until it was saved, and saving the
+  page wrote it as off. **If you saved the page without turning it on, invoices stop being pushed
+  to Xero after this upgrade.** Open the page, check "Push new invoices to Xero" and "Push new
+  purchase orders to Xero", and save.
+
+- **A new document is saved only if Xero accepts it.** While a toggle is on, Xero rejecting the
+  invoice or purchase order, or not being reachable, means nothing is saved. To keep saving
+  documents that Xero rejects, set `LARAVEL_CRM_XERO_REQUIRE_PUSH=false`. They are then saved
+  without a Xero record, and the panel shows the reason as a warning.
+
+- **A new organization has no Xero contact.** With Xero connected, core refuses an invoice or
+  purchase order for it before calling Xero, until the contact sync (`php artisan laravelcrm:xero`)
+  has linked it.
+
+### Changed
+
+- **Settings → Integrations has a "Push new purchase orders to Xero" toggle** (core's
+  `xero_purchase_orders`), after the invoice toggle, as in core. "Sync invoices to Xero" is now
+  "Push new invoices to Xero". Both are on when never saved, as core reads them, and their help
+  text says what the toggle does to a save. The contacts, products and quotes toggles stay off by
+  default.
+
+- **An invoice that is in Xero uses Xero's own document.** Preview, Download PDF and Send use the
+  PDF Xero renders, named after Xero's invoice number (`invoice-inv-0042.pdf`, with `/` and other
+  unsafe characters replaced by `-`). Send links to Xero's online invoice link, and Get link gives
+  that link with core's "This is the invoice's online link in Xero." hint. Each falls back to the
+  CRM's PDF and signed portal link when Xero is not connected or does not provide one. Xero only
+  has an online link for an authorised or paid invoice. The invoices table does not call Xero: the
+  link is looked up when Get link is opened.
+
+### Fixed
+
+- **A document Xero rejected could fail with a server error.** Under core 2.7.6 the invoice and
+  purchase order services throw `XeroPushFailed` when Xero rejects the document. On Create
+  invoice and Create purchase order the panel now shows the reason as a notification, for example
+  `The invoice wasn't saved. Xero rejected it: …`. Nothing is saved, including the person and
+  organization link and the custom field values, and the form keeps what was entered. With
+  `LARAVEL_CRM_XERO_REQUIRE_PUSH=false` the document is saved and the reason is shown as a
+  warning. On core 2.7.5 and earlier, a document Xero rejected was saved first and then failed,
+  so saving again made a duplicate.
+
+- **Converting an order to an invoice or a purchase order handles a Xero rejection the same way.**
+  Nothing is created and the reason is shown. When a conversion splits by supplier into several
+  purchase orders, the first one Xero refuses stops the run, as in core. The purchase orders
+  already created stay, because they are already in Xero, and the notification says how many were
+  created and why the next one was refused.
+
 ## [1.5.4] - 2026-12-06
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.5, which, like 2.7.4, is a

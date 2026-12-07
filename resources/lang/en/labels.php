@@ -384,6 +384,9 @@ return [
         'clicksend_description' => 'Connect ClickSend to send SMS marketing campaigns from the CRM.',
         'clicksend_signup_prefix' => 'Don\'t have a ClickSend account? Sign up at',
         'clicksend_sender_id_hint' => 'Phone number or alphanumeric sender ID. Leave blank to use the global default.',
+        'xero_push_document_hint' => 'While this is on, a new :document is saved only if Xero accepts it. If Xero rejects it or cannot be reached, nothing is saved and the reason is shown. With LARAVEL_CRM_XERO_REQUIRE_PUSH=false the :document is saved anyway, with a warning.',
+        'xero_document_invoice' => 'invoice',
+        'xero_document_purchase_order' => 'purchase order',
     ],
 
     // Xero integration mirrors (XeroContact / XeroItem / XeroInvoice / XeroPurchaseOrder)
@@ -701,6 +704,8 @@ return [
         'nothing_left_to_deliver_body' => 'Every line on this order has already been delivered in full, so there is nothing to put on a new delivery.',
         'nothing_left_to_invoice' => 'Nothing left to invoice',
         'nothing_left_to_invoice_body' => 'Every line on this order has already been invoiced in full, so there is nothing to put on a new invoice.',
+        'purchase_orders_stopped_at_xero' => ':count purchase order(s) created, then Xero refused the next one',
+        'purchase_orders_stopped_at_xero_body' => 'The purchase orders already created are kept, because they are already in Xero. The rest were not created. :reason',
     ],
 
     // Dashboard widgets — stat labels, chart titles, task list, doughnut slices, and heading period suffix

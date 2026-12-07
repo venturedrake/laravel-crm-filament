@@ -11,8 +11,13 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.5` — any 2.7 release from 2.7.5 on. 2.7.5 is a bug-fix
-  release: activity timestamps use the CRM timezone and the `date_format` and `time_format`
+- `venturedrake/laravel-crm` `~2.7.6` — any 2.7 release from 2.7.6 on. 2.7.6 is a bug-fix
+  release that changes how Xero works: with Xero connected, a new invoice or purchase order is
+  saved only if Xero accepts it (`Exceptions\XeroPushFailed`; set
+  `LARAVEL_CRM_XERO_REQUIRE_PUSH=false` to save it anyway with a warning), and an invoice in Xero
+  uses Xero's PDF and online link (`Support\XeroInvoiceDocument`). The panel shows the rejection
+  on its create pages and order conversions, and has the new purchase order toggle on
+  Settings → Integrations. 2.7.5 was also a bug-fix release: activity timestamps use the CRM timezone and the `date_format` and `time_format`
   settings (`CrmTimezone::formatDateTime()`, which the panel's Activity feed and timeline also
   use), and core's own UI saves Unallocated tasks. 2.7.4 was also a bug-fix release: core's own
   dashboard no longer hangs (or throws on PHP 8.5) when the host app uses immutable dates

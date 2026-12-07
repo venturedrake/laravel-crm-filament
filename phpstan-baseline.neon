@@ -1243,12 +1243,6 @@ parameters:
 			path: src/Resources/Invoices/InvoiceResource.php
 
 		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Invoice\:\:\$external_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Resources/Invoices/InvoiceResource.php
-
-		-
 			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Invoice\:\:\$fully_paid_at\.$#'
 			identifier: property.notFound
 			count: 2

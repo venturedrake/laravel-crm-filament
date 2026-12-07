@@ -31,6 +31,7 @@ use VentureDrake\LaravelCrm\Models\InvoiceLine;
 use VentureDrake\LaravelCrm\Services\InvoiceService;
 use VentureDrake\LaravelCrm\Support\Money;
 use VentureDrake\LaravelCrm\Support\RecordSearch;
+use VentureDrake\LaravelCrm\Support\XeroInvoiceDocument;
 use VentureDrake\LaravelCrmFilament\Concerns\ExportsCsv;
 use VentureDrake\LaravelCrmFilament\Concerns\Forms\LeadDealContactSection;
 use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
@@ -754,9 +755,10 @@ class InvoiceResource extends Resource
             ->action(function (Invoice $record) {
                 $relative = static::renderInvoicePdfToDisk($record);
 
+                // CrmPdf's name: Xero's invoice number when it is in Xero.
                 return Response::download(
                     storage_path($relative),
-                    'invoice-' . strtolower((string) ($record->invoice_id ?? $record->external_id)) . '.pdf',
+                    CrmPdf::filename($record, 'invoice'),
                 );
             });
     }
@@ -769,7 +771,10 @@ class InvoiceResource extends Resource
      */
     protected static function dispatchInvoiceSend(Invoice $record, array $data, ?Action $action = null): void
     {
-        $signedUrl = PortalUrl::signedFor('laravel-crm.portal.invoices.show', $record);
+        // Xero's online invoice link when the invoice is in Xero, as core
+        // 2.7.6's InvoiceSend does; the signed portal link otherwise.
+        $signedUrl = XeroInvoiceDocument::onlineUrl($record)
+            ?? PortalUrl::signedFor('laravel-crm.portal.invoices.show', $record);
 
         $pdfPath = static::renderInvoicePdfToDisk($record);
 

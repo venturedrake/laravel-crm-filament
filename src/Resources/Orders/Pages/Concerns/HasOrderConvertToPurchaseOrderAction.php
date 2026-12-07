@@ -9,9 +9,11 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use VentureDrake\LaravelCrm\Exceptions\XeroPushFailed;
 use VentureDrake\LaravelCrm\Models\Order;
 use VentureDrake\LaravelCrm\Models\OrderProduct;
 use VentureDrake\LaravelCrm\Models\Organization;
+use VentureDrake\LaravelCrm\Models\PurchaseOrder;
 use VentureDrake\LaravelCrm\Services\PurchaseOrderService;
 use VentureDrake\LaravelCrm\Support\LineAmount;
 use VentureDrake\LaravelCrm\Support\Money;
@@ -21,6 +23,7 @@ use VentureDrake\LaravelCrmFilament\Support\EncryptedContactSearch;
 use VentureDrake\LaravelCrmFilament\Support\FormPayload;
 use VentureDrake\LaravelCrmFilament\Support\LineItemVariation;
 use VentureDrake\LaravelCrmFilament\Support\MoneyForm;
+use VentureDrake\LaravelCrmFilament\Support\XeroPushNotification;
 
 /**
  * Convert-to-PurchaseOrder action on the Order view page.
@@ -63,17 +66,32 @@ trait HasOrderConvertToPurchaseOrderAction
                 }
 
                 $purchaseOrders = [];
+                $warnings = [];
 
                 foreach ($payloads as $payload) {
                     $supplier = $payload['organization_id']
                         ? Organization::find($payload['organization_id'])
                         : null;
 
-                    $purchaseOrders[] = $purchaseOrderService->create(
-                        FormPayload::wrap($payload),
-                        $supplier ? null : $record->person,
-                        $supplier ?? $record->organization,
-                    );
+                    // Core 2.7.6 pushes each purchase order to Xero inside its
+                    // own save. As core's storeMultiple does, the first one
+                    // Xero refuses stops the run: that one rolls back, and the
+                    // ones already created stay, as they are already in Xero.
+                    try {
+                        $purchaseOrders[] = $purchaseOrderService->create(
+                            FormPayload::wrap($payload),
+                            $supplier ? null : $record->person,
+                            $supplier ?? $record->organization,
+                        );
+                    } catch (XeroPushFailed $e) {
+                        $this->notifyPurchaseOrderRunStopped($purchaseOrders, $e);
+
+                        return;
+                    }
+
+                    if ($warning = $purchaseOrderService->xeroPushWarning()) {
+                        $warnings[] = $warning;
+                    }
                 }
 
                 $first = $purchaseOrders[0];
@@ -91,7 +109,39 @@ trait HasOrderConvertToPurchaseOrderAction
                             ->url($url),
                     ])
                     ->send();
+
+                foreach ($warnings as $warning) {
+                    XeroPushNotification::warning($warning);
+                }
             });
+    }
+
+    /**
+     * Xero refused a purchase order part way through the run. With none
+     * created yet that is the plain refusal; otherwise the notification says
+     * how many were created, and links the first.
+     *
+     * @param  array<int, PurchaseOrder>  $created
+     */
+    protected function notifyPurchaseOrderRunStopped(array $created, XeroPushFailed $failure): void
+    {
+        if ($created === []) {
+            XeroPushNotification::refused($failure);
+
+            return;
+        }
+
+        Notification::make()
+            ->title(__('laravel-crm-filament::labels.notifications.purchase_orders_stopped_at_xero', ['count' => count($created)]))
+            ->body(__('laravel-crm-filament::labels.notifications.purchase_orders_stopped_at_xero_body', ['reason' => $failure->getMessage()]))
+            ->danger()
+            ->persistent()
+            ->actions([
+                Action::make('open')
+                    ->label(__('laravel-crm-filament::labels.actions.open_purchase_order'))
+                    ->url(PurchaseOrderResource::getUrl('view', ['record' => $created[0]])),
+            ])
+            ->send();
     }
 
     /**

@@ -5,7 +5,9 @@ namespace VentureDrake\LaravelCrmFilament\Concerns;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
+use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Support\PortalLink;
+use VentureDrake\LaravelCrm\Support\XeroInvoiceDocument;
 use VentureDrake\LaravelCrmFilament\Support\PortalUrl;
 
 /**
@@ -24,6 +26,10 @@ use VentureDrake\LaravelCrmFilament\Support\PortalUrl;
  * Read-only and copyable rather than a bare label: the URL is long, signed, and
  * unusable if a hand-selection clips a character off the signature.
  *
+ * An invoice that is in Xero hands over Xero's online invoice link instead,
+ * as core 2.7.6 does: the customer should see the document Xero holds. The
+ * description then says so, in place of the portal link's expiry.
+ *
  * Only the three doc types with a portal page get one. Orders and deliveries
  * have PDF previews but no portal route (see {@see PortalUrl}), so there is
  * nothing to hand over.
@@ -35,20 +41,39 @@ trait HasPortalLinkAction
      */
     public static function portalLinkAction(string $routeName): Action
     {
+        // Xero's link per invoice, looked up at most once per action. Only the
+        // modal's own closures ask, so a table never calls Xero per row.
+        $xeroLinks = [];
+        $xeroLink = function (Model $record) use (&$xeroLinks): ?string {
+            if (! $record instanceof Invoice) {
+                return null;
+            }
+
+            $key = (string) $record->getKey();
+
+            if (! array_key_exists($key, $xeroLinks)) {
+                $xeroLinks[$key] = XeroInvoiceDocument::onlineUrl($record);
+            }
+
+            return $xeroLinks[$key];
+        };
+
         return Action::make('getPortalLink')
             ->label(__('laravel-crm-filament::labels.actions.get_link'))
             ->icon('heroicon-o-link')
             ->color('gray')
             ->modalHeading(__('laravel-crm-filament::labels.actions.get_link_heading'))
-            ->modalDescription(__('laravel-crm-filament::labels.actions.get_link_description', [
-                'days' => PortalLink::DAYS,
-            ]))
+            ->modalDescription(fn (?Model $record): string => $record !== null && $xeroLink($record) !== null
+                ? ucfirst(__('laravel-crm::lang.xero_online_invoice_link_hint'))
+                : __('laravel-crm-filament::labels.actions.get_link_description', [
+                    'days' => PortalLink::DAYS,
+                ]))
             ->modalSubmitAction(false)
             ->modalCancelAction(false)
             ->schema(fn (Model $record): array => [
                 TextInput::make('portal_link')
                     ->label(__('laravel-crm-filament::labels.actions.get_link'))
-                    ->default(PortalUrl::signedFor($routeName, $record))
+                    ->default(static::portalLinkFor($routeName, $record, $xeroLink($record)))
                     ->readOnly()
                     ->copyable()
                     ->extraInputAttributes(['onclick' => 'this.select()']),
@@ -57,5 +82,15 @@ trait HasPortalLinkAction
             // is what `laravel-crm.user_interface=false` produces, and that is
             // the configuration this plugin's installer recommends.
             ->visible(fn (): bool => PortalUrl::exists($routeName));
+    }
+
+    /**
+     * The link the modal hands over: Xero's online invoice link when the
+     * invoice is in Xero (as core 2.7.6's GetLink and InvoiceSend do), the
+     * signed portal link otherwise.
+     */
+    public static function portalLinkFor(string $routeName, Model $record, ?string $xeroLink = null): ?string
+    {
+        return $xeroLink ?? PortalUrl::signedFor($routeName, $record);
     }
 }
