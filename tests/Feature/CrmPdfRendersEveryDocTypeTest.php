@@ -5,6 +5,8 @@ use Illuminate\Support\Str;
 use VentureDrake\LaravelCrm\Models\Delivery;
 use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Models\Order;
+use VentureDrake\LaravelCrm\Models\Organization;
+use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Models\PurchaseOrder;
 use VentureDrake\LaravelCrm\Models\Quote;
 use VentureDrake\LaravelCrm\Support\PdfContactDetails;
@@ -172,6 +174,50 @@ it('prints the shared From block on every doc type whose default template render
             ->toBeTrue("{$type} rendered no From block on the default template");
     }
 });
+
+/**
+ * Core 2.7.7 (#160): the customer's postcode was missing from the PDF.
+ *
+ * `Address` stores the postcode in `code`. Core 2.7.6's invoice, quote, order
+ * and purchase-order templates read `->postcode` on the organization's address
+ * and left it out of the person's address, so no PDF the panel downloaded,
+ * previewed or sent printed it. The panel passes core's `Address` models
+ * straight to core's templates, so core fixed it. This test checks the fix on
+ * every shipped template, because any one of them can be picked, and for both
+ * kinds of contact, because the templates print each in its own block.
+ */
+it('prints the customer postcode on every doc type against every shipped template', function (string $type, string $contact) {
+    $owner = $contact === 'person'
+        ? Person::create(['external_id' => (string) Str::uuid(), 'first_name' => 'Bob', 'last_name' => 'Vance'])
+        : Organization::create(['external_id' => (string) Str::uuid(), 'name' => 'Vance Refrigeration']);
+
+    $owner->addresses()->create([
+        'external_id' => (string) Str::uuid(),
+        'line1' => '1 Vance Way',
+        'city' => 'Scranton',
+        'state' => 'PA',
+        'code' => '9999',
+        'country' => 'United States',
+        'primary' => 1,
+    ]);
+
+    $record = pdfRecordFor($type);
+    $record->update(["{$contact}_id" => $owner->id]);
+    $record->refresh();
+
+    foreach (array_keys(PdfTemplateRegistry::all()) as $slug) {
+        app('laravel-crm.settings')->set(
+            PdfTemplateRegistry::settingKey(CrmPdf::docTypeFor($type)),
+            $slug,
+        );
+        app('laravel-crm.settings')->forgetCache();
+
+        $html = view(CrmPdf::viewFor($type, $record), CrmPdf::viewData($type, $record))->render();
+
+        expect(str_contains($html, '9999'))
+            ->toBeTrue("{$type} printed no {$contact} postcode with the '{$slug}' template");
+    }
+})->with(['quote', 'invoice', 'order', 'purchaseorder'])->with(['person', 'organization']);
 
 it('prefers a doc-type override over the shared block, and treats a cleared override as unset', function () {
     $settings = app('laravel-crm.settings');

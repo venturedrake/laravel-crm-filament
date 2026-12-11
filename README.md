@@ -11,8 +11,11 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.6` — any 2.7 release from 2.7.6 on. 2.7.6 is a bug-fix
-  release that changes how Xero works: with Xero connected, a new invoice or purchase order is
+- `venturedrake/laravel-crm` `~2.7.7` — any 2.7 release from 2.7.7 on. 2.7.7 is a bug-fix
+  release: invoice, quote, order and purchase order PDFs print the postcode, including the
+  ones the panel's Download PDF, Preview and Send use. In core's own UI, Delete in activity
+  items no longer throws, and there are no more console errors after `wire:navigate`. 2.7.6 was also a
+  bug-fix release, and it changes how Xero works: with Xero connected, a new invoice or purchase order is
   saved only if Xero accepts it (`Exceptions\XeroPushFailed`; set
   `LARAVEL_CRM_XERO_REQUIRE_PUSH=false` to save it anyway with a warning), and an invoice in Xero
   uses Xero's PDF and online link (`Support\XeroInvoiceDocument`). The panel shows the rejection

@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.7. Core 2.7.7 is a bug-fix
+release. It prints the postcode on invoice, quote, order and purchase order PDFs, which left it out.
+
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.7`** (was `~2.7.6` at 1.5.5). The panel uses no
+  API that is new in 2.7.7. Requiring 2.7.7 makes sure the PDF postcode fix is installed. Update
+  the packages and run the panel's update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.7. It also
+  runs core's `laravelcrm:update`, which republishes core's JavaScript. That matters if the host
+  app also serves core's own UI. If you pass `--skip-crm-update`, run
+  `php artisan laravelcrm:update` yourself, which does both. If you published copies of core's PDF
+  or activity-item views, publish them again or make the same changes to your copies. See core's
+  [2.7.7 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#277).
+  If you are coming from a release before 1.5.5, also follow the 1.5.5 notes below.
+
+### Fixed
+
+- **The postcode was missing from PDFs downloaded, previewed or sent from the panel.** This
+  affected invoices, quotes, orders and purchase orders, for both the person's and the
+  organization's address. `Address` stores the postcode in `code`, but core's templates read
+  `postcode` or left it out. Core 2.7.7 fixes this on every shipped template.
+
 ## [1.5.5] - 2026-12-07
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.6. Core 2.7.6 is a bug-fix
