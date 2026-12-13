@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use VentureDrake\LaravelCrm\Http\Rules\AssignableRole;
 use VentureDrake\LaravelCrm\Models\Role;
 use VentureDrake\LaravelCrm\Models\Team;
+use VentureDrake\LaravelCrm\Support\AddressContent;
 use VentureDrake\LaravelCrmFilament\Concerns\ContactFieldsSchema;
 use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
 use VentureDrake\LaravelCrmFilament\Resources\Users\Pages\CreateUser;
@@ -245,7 +246,8 @@ class UserResource extends Resource
      * Update existing rows, create new ones (with a fresh UUID external_id
      * + 'primary' boolean), delete any rows whose id is no longer in the
      * incoming payload. Mirrors the PersonService update*Phones/Addresses
-     * pattern for users.
+     * pattern for users, including core 2.7.8's rule that a blank
+     * (country-only) address row is skipped.
      *
      * @param  Model  $record
      * @param  array<int, array<string, mixed>>  $payload
@@ -260,6 +262,14 @@ class UserResource extends Resource
         $seenIds = [];
 
         foreach ($payload as $row) {
+            // As core 2.7.8's PersonService / OrganizationService do: an
+            // address with nothing typed in (only the prefilled country) is
+            // not saved, and one saved before is deleted below because its
+            // id is never seen.
+            if ($relation === 'addresses' && AddressContent::isBlank($row)) {
+                continue;
+            }
+
             $rowData = [];
             foreach ($columns as $col) {
                 $rowData[$col] = $row[$col] ?? null;

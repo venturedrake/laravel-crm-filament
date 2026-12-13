@@ -1,6 +1,7 @@
 <?php
 
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -230,3 +231,61 @@ function quoteFormCollectLeafNames(Repeater | Section | Grid $component): array
 
     return $names;
 }
+
+/**
+ * The organization_id Select inside SalesDetailsSection, which may sit in a
+ * Grid beside the person Select.
+ */
+function quoteFormOrganizationSelect(Section $section): Select
+{
+    $stack = quoteFormChildrenOf($section);
+
+    while ($stack) {
+        $child = array_shift($stack);
+
+        if ($child instanceof Select && $child->getName() === 'organization_id') {
+            return $child;
+        }
+
+        if ($child instanceof Grid) {
+            $ref = new ReflectionProperty($child, 'childComponents');
+            $ref->setAccessible(true);
+            $group = $ref->getValue($child);
+            array_push($stack, ...($group['default'] ?? $group));
+        }
+    }
+
+    throw new RuntimeException('organization_id select not found in SalesDetailsSection.');
+}
+
+it('SalesDetailsSection organization createOptionUsing creates an Organization with its city (core 2.7.8)', function () {
+    $select = quoteFormOrganizationSelect(SalesDetailsSection::make(['title' => true]));
+    /** @var Closure $createOption */
+    $createOption = $select->getCreateOptionUsing();
+
+    $id = $createOption([
+        'name' => 'Harbour Freight Co',
+        'line1' => '1 Wharf Street',
+        'city' => 'Sydney',
+        'country' => 'AU',
+    ]);
+
+    $org = Organization::find($id);
+    expect($org)->not->toBeNull();
+    expect($org->name)->toBe('Harbour Freight Co');
+    expect($org->addresses()->count())->toBe(1);
+    $address = $org->addresses->first();
+    expect($address->line1)->toBe('1 Wharf Street');
+    expect($address->city)->toBe('Sydney');
+    expect($address->country)->toBe('AU');
+});
+
+it('SalesDetailsSection organization createOptionUsing saves no address when only the country is filled', function () {
+    $select = quoteFormOrganizationSelect(SalesDetailsSection::make(['title' => true]));
+    /** @var Closure $createOption */
+    $createOption = $select->getCreateOptionUsing();
+
+    $id = $createOption(['name' => 'Country Only Traders', 'line1' => '', 'city' => '', 'country' => 'AU']);
+
+    expect(Organization::find($id)->addresses()->count())->toBe(0);
+});

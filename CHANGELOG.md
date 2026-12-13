@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.8. Core 2.7.8 is a bug-fix
+release. It saves the city of an organization created inline, and it no longer saves a blank,
+country-only address on people and organizations.
+
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.8`** (was `~2.7.7` at 1.5.6). Core 2.7.8 changes
+  how `OrganizationService::createFromRelated()` reads its input, and the panel's inline
+  "create organization" modal is updated to match. Update the packages and run the panel's update
+  command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.8. It also
+  runs core's `laravelcrm:update`, which republishes core's rebuilt CSS and `manifest.json`. That
+  matters if the host app also serves core's own UI. If you pass `--skip-crm-update`, run
+  `php artisan laravelcrm:update` yourself. If you published copies of core's views, publish the
+  12 views that changed again, or make the same changes to your copies. See core's
+  [2.7.8 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#278).
+  If you are coming from a release before 1.5.6, also follow the 1.5.6 notes below.
+
+### Fixed
+
+- **The inline "create organization" modal works on core 2.7.8, and saves the city.** This is the
+  modal on the organization field of lead, deal, quote, order, invoice and purchase order forms.
+  Core 2.7.8 reads the address with `$request->input()`, which the panel's `Fluent` payload does
+  not have, so creating an organization there threw an Error. The modal now sends a real request
+  (`FormPayload::request()`). It also sent the city as `suburb`, which is not an address column,
+  so the city the user typed was lost. It now sends `city`.
+
+### Changed
+
+- **A blank, country-only address is no longer saved on people, organizations or users.** One that
+  was saved before is removed the next time the record is saved. People and organizations get this
+  from core 2.7.8 (#168), because the panel saves them through core's services. The user form
+  applies the same rule itself.
+
 ## [1.5.6] - 2026-12-13
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.7. Core 2.7.7 is a bug-fix

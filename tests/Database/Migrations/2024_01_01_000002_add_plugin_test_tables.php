@@ -537,12 +537,6 @@ return new class extends Migration
             });
         }
 
-        if (Schema::hasTable($prefix . 'addresses') && ! Schema::hasColumn($prefix . 'addresses', 'suburb')) {
-            Schema::table($prefix . 'addresses', function (Blueprint $table) {
-                $table->string('suburb')->nullable();
-            });
-        }
-
         if (Schema::hasTable($prefix . 'deliveries') && ! Schema::hasColumn($prefix . 'deliveries', 'delivery_expected')) {
             Schema::table($prefix . 'deliveries', function (Blueprint $table) {
                 $table->date('delivery_expected')->nullable();

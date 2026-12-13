@@ -128,7 +128,29 @@ it('Organization createOptionUsing creates an Organization with an address row',
     expect($org->addresses()->count())->toBe(1);
     $address = $org->addresses->first();
     expect($address->line1)->toBe('1 Wharf Street');
-    expect($address->suburb)->toBe('Sydney');
+    expect($address->city)->toBe('Sydney');
+    expect($address->state)->toBe('NSW');
+    expect($address->code)->toBe('2000');
+    expect($address->country)->toBe('AU');
+});
+
+it('Organization createOptionUsing saves no address when only the country is filled', function () {
+    $section = LeadDealContactSection::organizationColumn();
+    $select = leadFormFirstChildOf($section);
+    /** @var Closure $createOption */
+    $createOption = $select->getCreateOptionUsing();
+
+    $id = $createOption([
+        'name' => 'Country Only Pty Ltd',
+        'line1' => '',
+        'city' => '',
+        'country' => 'AU',
+    ]);
+
+    $org = Organization::find($id);
+    expect($org)->not->toBeNull();
+    expect($org->name)->toBe('Country Only Pty Ltd');
+    expect($org->addresses()->count())->toBe(0);
 });
 
 it('CreateLead resolves person_id and organization_id and passes the models to LeadService', function () {

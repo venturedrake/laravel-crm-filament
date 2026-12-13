@@ -16,6 +16,7 @@ use VentureDrake\LaravelCrmFilament\Concerns\ContactFieldsSchema;
 use VentureDrake\LaravelCrmFilament\Resources\Organizations\OrganizationResource;
 use VentureDrake\LaravelCrmFilament\Resources\People\PersonResource;
 use VentureDrake\LaravelCrmFilament\Support\EncryptedContactSearch;
+use VentureDrake\LaravelCrmFilament\Support\FormPayload;
 
 /**
  * Shared "Contact" and "Organization" left-column Sections used by Lead +
@@ -27,6 +28,10 @@ use VentureDrake\LaravelCrmFilament\Support\EncryptedContactSearch;
  * `OrganizationService::createFromRelated`. The modal persists a fresh
  * Person / Organization through those services and returns its id so the
  * parent Select binds cleanly.
+ *
+ * The organization modal sends its address under core's column names
+ * (`city`, not `suburb`) in a real Request (FormPayload::request()),
+ * because core 2.7.8 reads the address with `$request->input()`.
  */
 class LeadDealContactSection
 {
@@ -198,12 +203,12 @@ class LeadDealContactSection
                         ]),
                     ])
                     ->createOptionUsing(function (array $data): int {
-                        $request = new Fluent([
+                        $request = FormPayload::request([
                             'organization_name' => $data['name'] ?? null,
                             'line1' => $data['line1'] ?? null,
                             'line2' => $data['line2'] ?? null,
                             'line3' => $data['line3'] ?? null,
-                            'suburb' => $data['city'] ?? null,
+                            'city' => $data['city'] ?? null,
                             'state' => $data['state'] ?? null,
                             'code' => $data['code'] ?? null,
                             'country' => $data['country'] ?? null,

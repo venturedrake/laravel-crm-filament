@@ -11,8 +11,11 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.7` — any 2.7 release from 2.7.7 on. 2.7.7 is a bug-fix
-  release: invoice, quote, order and purchase order PDFs print the postcode, including the
+- `venturedrake/laravel-crm` `~2.7.8` — any 2.7 release from 2.7.8 on. 2.7.8 is a bug-fix
+  release: a new organization typed into the panel's inline "create organization" modal is saved
+  with its city, and a blank, country-only address is no longer saved on people and
+  organizations. In core's own UI, narrow-screen layouts are fixed, and pinned notes stay in
+  sync. 2.7.7 was also a bug-fix release: invoice, quote, order and purchase order PDFs print the postcode, including the
   ones the panel's Download PDF, Preview and Send use. In core's own UI, Delete in activity
   items no longer throws, and there are no more console errors after `wire:navigate`. 2.7.6 was also a
   bug-fix release, and it changes how Xero works: with Xero connected, a new invoice or purchase order is

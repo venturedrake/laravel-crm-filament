@@ -15,6 +15,7 @@ use VentureDrake\LaravelCrm\Services\OrganizationService;
 use VentureDrake\LaravelCrm\Services\PersonService;
 use VentureDrake\LaravelCrmFilament\Concerns\ContactFieldsSchema;
 use VentureDrake\LaravelCrmFilament\Support\EncryptedContactSearch;
+use VentureDrake\LaravelCrmFilament\Support\FormPayload;
 
 /**
  * Shared "Details" left-column Section used by Quote, Order, Invoice, and
@@ -248,10 +249,11 @@ class SalesDetailsSection
                 ]),
             ])
             ->createOptionUsing(function (array $data): int {
-                $request = new Fluent([
+                // A real Request: core 2.7.8 reads the address with input().
+                $request = FormPayload::request([
                     'organization_name' => $data['name'] ?? null,
                     'line1' => $data['line1'] ?? null,
-                    'suburb' => $data['city'] ?? null,
+                    'city' => $data['city'] ?? null,
                     'country' => $data['country'] ?? null,
                     'user_owner_id' => auth()->id(),
                 ]);
