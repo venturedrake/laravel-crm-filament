@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-12-13
+
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.8. Core 2.7.8 is a bug-fix
 release. It saves the city of an organization created inline, and it no longer saves a blank,
 country-only address on people and organizations.
@@ -1341,6 +1343,7 @@ These landed on `develop` after 1.0.0 and were never written up. They ship in 1.
 - Filament `^4.0 | ^5.0` (`filament/filament`, `filament/forms`, `filament/tables`)
 - `venturedrake/laravel-crm` `^2.0`
 
+[1.5.7]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.7
 [1.5.6]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.6
 [1.5.5]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.5
 [1.5.4]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.4
