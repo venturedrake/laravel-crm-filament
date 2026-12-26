@@ -5,6 +5,7 @@ namespace VentureDrake\LaravelCrmFilament\Concerns\Forms;
 use Filament\Forms;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Fluent;
 use VentureDrake\LaravelCrm\Http\Rules\NotBeforeDate;
 use VentureDrake\LaravelCrm\Models\Order as OrderModel;
@@ -107,7 +108,9 @@ class SalesDetailsSection
                     ->label(__('laravel-crm-filament::labels.fields.currency'))
                     ->options(fn () => \VentureDrake\LaravelCrm\Http\Helpers\SelectOptions\currencies())
                     ->searchable()
-                    ->default(config('laravel-crm.default_currency', 'USD'));
+                    ->default(config('laravel-crm.default_currency', 'USD'))
+                    ->live()
+                    ->afterStateUpdated(fn (?string $state, ?string $old, $get, $set, ?Model $record) => LineItemsRepeater::currencyChanged($old, $state, $get, $set, $record));
             }
             $components[] = Grid::make(2)->schema($row);
         }

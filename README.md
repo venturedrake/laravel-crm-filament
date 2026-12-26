@@ -11,7 +11,11 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.8` — any 2.7 release from 2.7.8 on. 2.7.8 is a bug-fix
+- `venturedrake/laravel-crm` `~2.7.9` — any 2.7 release from 2.7.9 on. 2.7.9 is a bug-fix
+  release: amounts in JPY, KWD and other currencies without two decimals show at the right scale
+  (`crm_money()`, which the panel also uses), and lines, tax and payments in a currency with no
+  decimals round to whole units. It also adds `LARAVEL_CRM_API_ENABLED=false`, which turns off
+  core's REST API; the panel does not use that API. 2.7.8 was also a bug-fix
   release: a new organization typed into the panel's inline "create organization" modal is saved
   with its city, and a blank, country-only address is no longer saved on people and
   organizations. In core's own UI, narrow-screen layouts are fixed, and pinned notes stay in
@@ -498,10 +502,10 @@ upstream fix that would let it be deleted.
 | `UserGate` | Core registers `UserPolicy` against the literal `App\User` / `App\Models\User` strings, so the Gate denies on any other host model |
 | `RemainingQuantity` | Core's `QuantityWithinRemaining` derives its row index from the attribute path, which silently no-ops inside a Filament Repeater |
 | `OrderDrawdownPrefill` | One implementation of the outstanding-quantity prefill, shared by the page action and the table row action |
-| `MoneyForm` | The cents-to-form conversion, delegating to core's `Money` |
+| `MoneyForm` | The cents-to-form conversion, delegating to core's `Money`, and the display string, through core's `crm_money()` |
 | `TenancyGuard` | The single multi-tenancy message, shared by the installer, the log line and the banner |
 | `LogoUrl` | Browser-facing logo URLs (PDFs use core's `PdfLogo` instead) |
-| `FormPayload` | Wraps a Filament form array as the `Fluent` core's services expect |
+| `FormPayload` | Wraps a Filament form array as the `Fluent` core's services expect; `document()` also rounds each line's amount to the document's currency |
 | `ParentTypeOptions` | Polymorphic parent-type options for the standalone activity resources |
 
 ## What's in the panel

@@ -62,7 +62,7 @@ trait HasQuoteConvertToOrderAction
                     }
 
                     return $orderService->create(
-                        FormPayload::wrap($payload),
+                        FormPayload::document($payload),
                         $record->person,
                         $record->organization,
                     );
@@ -90,6 +90,7 @@ trait HasQuoteConvertToOrderAction
         // Fresh, so a follow-up conversion sees the order made a moment ago.
         $record->unsetRelation('orders');
         $isFollowUp = $record->hasOrders();
+        $currency = $record->getAttribute('currency');
 
         $products = [];
 
@@ -100,8 +101,11 @@ trait HasQuoteConvertToOrderAction
                 continue;
             }
 
+            // Priced as the order form prices a line, from the unrounded unit
+            // price. A line ordered in full keeps the quote's amount;
+            // FormPayload::document() rounds an older one.
             $amount = $remaining !== null
-                ? LineAmount::amountCents($quoteProduct->price, $remaining)
+                ? LineAmount::amountCents($quoteProduct->price, $remaining, $currency)
                 : $quoteProduct->amount;
 
             $products[] = [

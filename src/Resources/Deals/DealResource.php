@@ -101,7 +101,9 @@ class DealResource extends Resource
                     ->label(__('laravel-crm-filament::labels.fields.currency'))
                     ->options(fn () => \VentureDrake\LaravelCrm\Http\Helpers\SelectOptions\currencies())
                     ->searchable()
-                    ->default(config('laravel-crm.default_currency', 'USD')),
+                    ->default(config('laravel-crm.default_currency', 'USD'))
+                    ->live()
+                    ->afterStateUpdated(fn (?string $state, ?string $old, $get, $set, ?Model $record) => LineItemsRepeater::currencyChanged($old, $state, $get, $set, $record)),
             ]),
 
             Forms\Components\DatePicker::make('expected_close')

@@ -24,7 +24,7 @@ class CreateDeal extends CreateRecord
         // contacts of each other, as core 2.5.0 does (#94).
         app(PersonService::class)->linkToOrganization($person, $organization);
 
-        $record = app(DealService::class)->create(FormPayload::wrap($data), $person, $organization);
+        $record = app(DealService::class)->create(FormPayload::document($data), $person, $organization);
         DealResource::saveCrmCustomFields($data, $record);
 
         return $record;

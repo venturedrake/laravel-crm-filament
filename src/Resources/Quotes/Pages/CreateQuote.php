@@ -34,7 +34,7 @@ class CreateQuote extends CreateRecord
         app(PersonService::class)->linkToOrganization($person, $organization);
 
         $record = $this->surfacingServiceValidation(
-            fn () => app(QuoteService::class)->create(FormPayload::wrap($data), $person, $organization),
+            fn () => app(QuoteService::class)->create(FormPayload::document($data), $person, $organization),
         );
         QuoteResource::saveCrmCustomFields($data, $record);
 

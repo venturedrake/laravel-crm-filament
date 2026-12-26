@@ -234,3 +234,31 @@ it('offers a follow-up order for what the first did not cover, and only that', f
 
     expect(quoteStateConvertAction($quote->fresh())->isVisible())->toBeFalse();
 });
+
+it('prices a follow-up order for a yen quote in whole yen', function () {
+    $product = Product::create(['external_id' => (string) Str::uuid(), 'name' => 'Widget']);
+    $quote = quoteStateInStage('Accepted', ['accepted_at' => now(), 'currency' => 'JPY', 'subtotal' => 1166, 'total' => 1166]);
+    $line = $quote->quoteProducts()->create([
+        'product_id' => $product->id,
+        'quantity' => 3.5,
+        'price' => 333,
+        'amount' => 1166,
+        'currency' => 'JPY',
+    ]);
+
+    quoteStateOrderFrom($quote)->orderProducts()->create([
+        'product_id' => $product->id,
+        'quote_product_id' => $line->id,
+        'quantity' => 1,
+        'price' => 333,
+        'amount' => 333,
+        'currency' => 'JPY',
+    ]);
+
+    $page = (new ReflectionClass(ViewQuote::class))->newInstanceWithoutConstructor();
+    $payload = (new ReflectionMethod(ViewQuote::class, 'buildOrderPayloadFromQuote'))->invoke($page, $quote->fresh());
+
+    // The 2.5 left at 333 is 832.5.
+    expect((float) $payload['products'][0]['quantity'])->toBe(2.5)
+        ->and($payload['products'][0]['amount'])->toEqual(833);
+});

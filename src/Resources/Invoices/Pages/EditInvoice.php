@@ -10,6 +10,7 @@ use VentureDrake\LaravelCrm\Models\Organization;
 use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Services\InvoiceService;
 use VentureDrake\LaravelCrm\Services\PersonService;
+use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
 use VentureDrake\LaravelCrmFilament\Concerns\RefreshesMoneyTotalsAfterSave;
 use VentureDrake\LaravelCrmFilament\Concerns\SurfacesServiceValidation;
 use VentureDrake\LaravelCrmFilament\Resources\Invoices\InvoiceResource;
@@ -35,7 +36,7 @@ class EditInvoice extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            $this->invoiceMarkPaidAction(),
+            $this->invoiceMarkPaidAction()->after(fn () => $this->showAmountsAsSaved()),
             Actions\ViewAction::make()
                 ->button()
                 ->hiddenLabel()
@@ -58,6 +59,23 @@ class EditInvoice extends EditRecord
     protected function moneyTotalsStatePaths(): array
     {
         return ['sub_total', 'tax', 'total'];
+    }
+
+    protected function afterSave(): void
+    {
+        // A payment recorded elsewhere since the page opened stops core
+        // repricing the lines, so they can have been saved at other amounts.
+        $this->showAmountsAsSaved();
+        $this->refreshFormData($this->moneyTotalsStatePaths());
+    }
+
+    /**
+     * Update the line amounts and totals on the form to what saving it now
+     * would store, leaving everything else the user has typed.
+     */
+    protected function showAmountsAsSaved(): void
+    {
+        $this->data = LineItemsRepeater::invoiceAsSaved($this->data ?? []);
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -93,6 +111,8 @@ class EditInvoice extends EditRecord
                 'comments' => $line->comments,
             ])
             ->all();
+
+        $data = LineItemsRepeater::invoiceAsSaved($data);
 
         return InvoiceResource::loadCrmCustomFieldsInto($data, $this->getRecord());
     }

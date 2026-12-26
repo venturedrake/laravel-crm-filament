@@ -367,7 +367,7 @@ class InvoiceResource extends Resource
                     ->required()
                     ->rule('gt:0')
                     ->maxValue(fn (?Invoice $record): ?float => $record instanceof Invoice
-                        ? static::outstandingCents($record) / 100
+                        ? static::payableCents($record) / 100
                         : null)
                     ->default(fn (?Invoice $record): ?float => $record instanceof Invoice
                         ? static::outstandingCents($record) / 100
@@ -392,6 +392,20 @@ class InvoiceResource extends Resource
     public static function outstandingCents(Invoice $invoice): int
     {
         return max(0, (int) $invoice->getRawOriginal('total') - (int) $invoice->getRawOriginal('amount_paid'));
+    }
+
+    /**
+     * The most a payment can be, in cents: the balance, or the balance as it
+     * is shown when that rounds up. An older yen invoice owing ¥100.50 shows
+     * ¥101 due, and paying that settles it (recordPayment() records the
+     * ¥100.50). Core 2.7.9's InvoicePay::payableCents() does the same.
+     */
+    public static function payableCents(Invoice $invoice): int
+    {
+        $outstanding = static::outstandingCents($invoice);
+        $currency = $invoice->getAttribute('currency');
+
+        return $currency ? max($outstanding, Money::roundStored($outstanding, $currency)) : $outstanding;
     }
 
     /**
@@ -425,7 +439,6 @@ class InvoiceResource extends Resource
      */
     protected static function recordPayment(Invoice $record, array $data, ?Action $action = null): void
     {
-        $amount = Money::toInteger($data['amount'] ?? null) ?? 0;
         $paidAt = $data['paid_at'] ?? now()->toDateString();
 
         // The row is held while the payment is added, and the amount checked
@@ -433,14 +446,36 @@ class InvoiceResource extends Resource
         // the balance from when the modal opened, so two tabs paying the last
         // 100.00 would both have passed it (core 2.7.0's InvoicePay::pay()).
         try {
-            $due = DB::transaction(function () use ($record, $amount, $paidAt): int {
+            [$amount, $due] = DB::transaction(function () use ($record, $data, $paidAt): array {
                 $invoice = app(InvoiceService::class)->lockForEdit($record);
-                $outstanding = static::outstandingCents($invoice);
+                $currency = $invoice->getAttribute('currency') ?: null;
+                $settled = $invoice->getAttribute('fully_paid_at') !== null;
+                $outstanding = $settled ? 0 : static::outstandingCents($invoice);
 
-                if ($amount <= 0 || $amount > $outstanding || $invoice->getAttribute('fully_paid_at') !== null) {
+                // Rounded to what the currency can hold - a whole yen in JPY.
+                // An older yen invoice can still owe a fraction of a yen, so
+                // a payment within a yen of the balance settles it: rounding
+                // up would read as an overpayment, and rounding down would
+                // leave a fraction owing that nobody could pay (core 2.7.9's
+                // InvoicePay::pay()).
+                $amount = Money::toInteger($data['amount'] ?? null, $currency) ?? 0;
+
+                if ($outstanding > 0 && abs($amount - $outstanding) < ($currency !== null ? Money::storedStep($currency) : 1)) {
+                    $amount = $outstanding;
+                }
+
+                if ($outstanding > 0 && $amount <= 0) {
+                    throw ValidationException::withMessages([
+                        'amount' => ucfirst(__('laravel-crm::lang.payment_rounds_to_zero', [
+                            'amount' => MoneyForm::display(0, $currency),
+                        ])),
+                    ]);
+                }
+
+                if ($outstanding <= 0 || $amount > $outstanding) {
                     throw ValidationException::withMessages([
                         'amount' => ucfirst(__('laravel-crm::lang.payment_exceeds_amount_due', [
-                            'due' => MoneyForm::display($invoice->getAttribute('fully_paid_at') !== null ? 0 : $outstanding, $invoice->getAttribute('currency')),
+                            'due' => MoneyForm::display($outstanding, $currency),
                         ])),
                     ]);
                 }
@@ -471,7 +506,7 @@ class InvoiceResource extends Resource
                     ]);
                 }
 
-                return $due;
+                return [$amount, $due];
             });
         } catch (ValidationException $exception) {
             Notification::make()

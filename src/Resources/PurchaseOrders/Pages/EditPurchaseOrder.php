@@ -117,7 +117,7 @@ class EditPurchaseOrder extends EditRecord
 
         $this->surfacingServiceValidation(
             fn () => app(PurchaseOrderService::class)->update(
-                FormPayload::wrap($data),
+                FormPayload::document($data),
                 $record,
                 $person,
                 $organization,

@@ -1549,12 +1549,6 @@ parameters:
 			path: src/Resources/Orders/OrderResource.php
 
 		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Order\:\:\$currency\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Resources/Orders/OrderResource.php
-
-		-
 			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Order\:\:\$external_id\.$#'
 			identifier: property.notFound
 			count: 1

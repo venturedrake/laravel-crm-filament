@@ -18,8 +18,8 @@ use Filament\Tables\Columns\TextColumn;
  * which page you were on.
  *
  * Both factories format through {@see MoneyForm::display()}, i.e. through the
- * package's own money() helper, so a value shown at /admin matches /crm
- * exactly — except for a currency money() cannot resolve, which display()
+ * package's own crm_money() helper, so a value shown at /admin matches /crm
+ * exactly — except for a currency it cannot resolve, which display()
  * degrades to a plain amount rather than letting the throw take out the row's
  * whole page.
  *

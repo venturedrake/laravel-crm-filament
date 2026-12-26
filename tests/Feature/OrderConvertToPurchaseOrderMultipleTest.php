@@ -11,6 +11,7 @@ use VentureDrake\LaravelCrm\Models\Organization;
 use VentureDrake\LaravelCrm\Models\Product;
 use VentureDrake\LaravelCrm\Models\PurchaseOrder;
 use VentureDrake\LaravelCrm\Models\Setting;
+use VentureDrake\LaravelCrmFilament\Resources\Orders\OrderResource;
 use VentureDrake\LaravelCrmFilament\Resources\Orders\Pages\Concerns\HasOrderConvertToPurchaseOrderAction;
 use VentureDrake\LaravelCrmFilament\Resources\Orders\Pages\ViewOrder;
 use VentureDrake\LaravelCrmFilament\Tests\RoleSeeder;
@@ -306,4 +307,31 @@ it('routes every group through PurchaseOrderService::create with a wrapped FormP
     expect($source)->toContain('foreach ($payloads as $payload)');
     expect($source)->toContain('$purchaseOrderService->create(');
     expect($source)->toContain('FormPayload::wrap($payload)');
+});
+
+it('prices a yen order\'s supplier lines in whole yen, on the page and in the table row', function () {
+    // The supplier cost comes from the product's price in the install currency.
+    Setting::where('name', 'currency')->update(['value' => 'JPY']);
+    app('laravel-crm.settings')->forgetCache();
+
+    $this->order->update(['currency' => 'JPY']);
+    $this->lines[0]->update(['quantity' => 2.5]);
+    $this->lines[0]->product->productPrices()->create([
+        'external_id' => (string) Str::uuid(),
+        'unit_price' => 500,
+        'cost_per_unit' => 333,
+        'currency' => 'JPY',
+    ]);
+    $order = $this->order->fresh();
+
+    $payloads = invokeOrderConvert(orderConvertPage($order), 'buildPurchaseOrderPayloadsFromOrder', $order, []);
+    $rowPayload = (new ReflectionMethod(OrderResource::class, 'buildPurchaseOrderPayloadFromOrderStatic'))->invoke(null, $order);
+
+    foreach ([$payloads[0], $rowPayload] as $payload) {
+        $line = collect($payload['products'])->firstWhere('order_product_id', $this->lines[0]->id);
+
+        // 333 x 2.5 is 832.5.
+        expect($line['unit_price'])->toBe(333.0)
+            ->and($line['amount'])->toEqual(833);
+    }
 });

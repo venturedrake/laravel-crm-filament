@@ -114,7 +114,7 @@ class EditOrder extends EditRecord
         // address of a hidden type are left as stored.
         $this->surfacingServiceValidation(
             fn () => app(OrderService::class)->update(
-                FormPayload::wrap($data),
+                FormPayload::document($data),
                 $record,
                 $person,
                 $organization,

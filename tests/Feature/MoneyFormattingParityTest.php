@@ -24,8 +24,8 @@ use function Pest\Livewire\livewire;
  * Money is stored in minor units. Filament's own ->money() takes a $divideBy
  * that defaults to 0 — falsy, so it never divides — which rendered every
  * stored amount 100x too large. These tests pin the rendered output to the
- * package's own money() helper, the one /crm renders through, so the two UIs
- * cannot drift apart again.
+ * package's own crm_money() helper, the one /crm renders through, so the two
+ * UIs cannot drift apart again.
  */
 beforeEach(function () {
     RoleSeeder::seed();
@@ -48,7 +48,7 @@ function storeCents(string $table, int $id, array $cents): void
     DB::table($table)->where('id', $id)->update($cents);
 }
 
-it('renders a table money column through the package money() helper', function () {
+it('renders a table money column through the package crm_money() helper', function () {
     $lead = Lead::create([
         'external_id' => (string) Str::uuid(),
         'title' => 'Money parity probe',
@@ -64,7 +64,7 @@ it('renders a table money column through the package money() helper', function (
         ->assertDontSee('$3,909,286.00');
 });
 
-it('renders an infolist money entry through the package money() helper', function () {
+it('renders an infolist money entry through the package crm_money() helper', function () {
     $order = Order::create([
         'external_id' => (string) Str::uuid(),
     ]);
@@ -104,12 +104,12 @@ it('renders an infolist money entry through the package money() helper', functio
         ->and($entries['total']->formatState(4461303))->toBe('$44,613.03');
 });
 
-it('formats stored cents exactly as the package money() helper does', function () {
-    expect(MoneyForm::display(4461303, 'USD'))->toBe((string) money(4461303, 'USD'))
-        ->and(MoneyForm::display(3909286, 'USD'))->toBe((string) money(3909286, 'USD'))
+it('formats stored cents exactly as the package crm_money() helper does', function () {
+    expect(MoneyForm::display(4461303, 'USD'))->toBe((string) crm_money(4461303, 'USD'))
+        ->and(MoneyForm::display(3909286, 'USD'))->toBe((string) crm_money(3909286, 'USD'))
         // A total that divides evenly is the case the old $cents / 100 sites
-        // got wrong: PHP hands money() an int, which it reads as minor units.
-        ->and(MoneyForm::display(4461300, 'USD'))->toBe((string) money(4461300, 'USD'))
+        // got wrong: PHP hands crm_money() an int, which it reads as minor units.
+        ->and(MoneyForm::display(4461300, 'USD'))->toBe((string) crm_money(4461300, 'USD'))
         ->and(MoneyForm::display(null))->toBeNull()
         ->and(MoneyForm::display(''))->toBeNull();
 });
@@ -135,16 +135,16 @@ it('pins the Filament ->money() behaviour this replaces', function () {
 it('falls back to the configured default currency when the record has none', function () {
     config()->set('laravel-crm.default_currency', 'USD');
 
-    expect(MoneyForm::display(4461303))->toBe((string) money(4461303, 'USD'));
+    expect(MoneyForm::display(4461303))->toBe((string) crm_money(4461303, 'USD'));
 });
 
-it('degrades to a plain amount rather than throwing on a currency money() cannot resolve', function () {
+it('degrades to a plain amount rather than throwing on a currency crm_money() cannot resolve', function () {
     // `currency` is free text in the Product form and the line-item repeater
-    // (a TextInput capped at three characters, no ISO validation), and money()
+    // (a TextInput capped at three characters, no ISO validation), and crm_money()
     // throws UnknownCurrencyException on anything that is not an ISO code. A
     // throw from inside formatStateUsing escapes the row and 500s the page, so
     // the one bad record has to degrade to a readable amount instead.
-    expect(fn () => (string) money(4461303, 'ZZZ'))->toThrow(UnknownCurrencyException::class);
+    expect(fn () => (string) crm_money(4461303, 'ZZZ'))->toThrow(UnknownCurrencyException::class);
 
     expect(MoneyForm::display(4461303, 'ZZZ'))->toBe('44,613.03 ZZZ')
         ->and(MoneyForm::display(4461303, 'US'))->toBe('44,613.03 US');
@@ -174,4 +174,28 @@ it('renders a price row rather than 500ing when it carries a non-ISO currency', 
         ->assertOk()
         ->assertCanSeeTableRecords([$price])
         ->assertSee('25.00 ZZZ');
+});
+
+it('shows a stored amount at the right scale in a currency without two decimals', function () {
+    // Every amount is stored x 100. Read in the currency's own minor units,
+    // as money() does, 22000 is 22,000 yen and 22 dinar (core #171).
+    expect(MoneyForm::display(22000, 'JPY'))->toBe('¥220')
+        ->and(MoneyForm::display(22000, 'KWD'))->toContain('220.000')
+        ->and(MoneyForm::display(22000, 'USD'))->toBe('$220.00')
+        ->and(MoneyForm::display(22000, 'JPY'))->toBe((string) crm_money(22000, 'JPY'))
+        ->and(MoneyForm::display(22000, 'KWD'))->toBe((string) crm_money(22000, 'KWD'));
+});
+
+it('renders a yen table column at the right scale', function () {
+    $lead = Lead::create([
+        'external_id' => (string) Str::uuid(),
+        'title' => 'Yen scale probe',
+        'currency' => 'JPY',
+    ]);
+
+    storeCents($lead->getTable(), $lead->id, ['amount' => 22000]);
+
+    livewire(ListLeads::class)
+        ->assertSee('¥220')
+        ->assertDontSee('¥22,000');
 });

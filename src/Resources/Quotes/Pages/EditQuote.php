@@ -156,7 +156,7 @@ class EditQuote extends EditRecord
 
         $this->surfacingServiceValidation(
             fn () => app(QuoteService::class)->update(
-                FormPayload::wrap($data),
+                FormPayload::document($data),
                 $record,
                 $person,
                 $organization,

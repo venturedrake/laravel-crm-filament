@@ -39,7 +39,7 @@ class CreateOrder extends CreateRecord
         app(PersonService::class)->linkToOrganization($person, $organization);
 
         $record = $this->surfacingServiceValidation(
-            fn () => app(OrderService::class)->create(FormPayload::wrap($data), $person, $organization, form: $form),
+            fn () => app(OrderService::class)->create(FormPayload::document($data), $person, $organization, form: $form),
         );
 
         if ($form->shows('custom_fields')) {

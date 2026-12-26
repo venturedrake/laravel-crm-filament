@@ -7,6 +7,68 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.9. Core 2.7.9 is a bug-fix
+release. It shows amounts in JPY, KWD and other currencies without two decimals at the right scale,
+and the panel had the same bug. USD, EUR, AUD and other two-decimal currencies look the same as
+before.
+
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.7.9`** (was `~2.7.8` at 1.5.7). The panel calls
+  `crm_money()` and the currency arguments that core 2.7.9 added. Update the packages and run the
+  panel's update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+  php artisan laravelcrm:filament-update
+  ```
+
+  There are no migrations, but the command advances core's `db_version` marker to 2.7.9. If you
+  pass `--skip-crm-update`, run `php artisan laravelcrm:update` yourself. If you published copies
+  of core's views and use a currency without two decimals, publish the 39 views that changed again,
+  or change `money()` to `crm_money()` in your copies. See core's
+  [2.7.9 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#279).
+  If you are coming from a release before 1.5.7, also follow the 1.5.7 notes below.
+- **Stored amounts are not changed.** Only the display was wrong. If someone entered amounts at the
+  wrong scale to make them look right, correct those by hand.
+
+### Fixed
+
+- **Amounts in JPY, KWD and other currencies without two decimals show at the right scale.** Yen
+  showed 100 times too big and Kuwaiti dinar 10 times too small in the panel's tables, record
+  pages, boards, dashboard widgets and payment messages. `MoneyForm::display()` now uses core's
+  `crm_money()` instead of `money()` (core #171).
+- **Line amounts and tax in a currency with no decimals round to whole units on the forms.** The
+  line items on deal, quote, order, invoice and purchase order forms, and the conversions between
+  them, now use the document's currency. The amount is rounded, not the unit price: 1000 × ¥0.50 is
+  ¥500 (invoices differ, see the next item). A discount or adjustment is not rounded, so a fraction
+  in one stays in the total. Changing the currency on a form updates its totals and the lines you
+  priced on it. A saved deal, quote, order or purchase order line keeps its amount, even when that
+  is not its price × quantity (a discount, say); saving only rounds it to the currency, which turns
+  an amount under half a yen into 0. A line saved in yen at its price × quantity gets its cents back
+  if you change the document to a currency that has them. An older document keeps its stored amounts
+  until it is edited and saved; saving it rounds its lines, even if you only changed something else.
+- **Check yen invoices whose unit price has a fraction.** Core 2.7.9 prices the lines of an unpaid
+  invoice on every save, whatever you changed, and rounds the unit price before it multiplies. An
+  order line of 1000 × ¥0.50 (¥500) is invoiced at ¥1,000, and one of 1000 × ¥0.40 (¥400) at ¥0. An
+  older invoice with such a line opens in the edit form at the new amounts, so you see them before
+  you save; its record page and the invoice list show the stored amounts until then. Mark paid takes
+  the stored balance, and core then keeps the stored amounts, so the form goes back to them.
+  Converting an order to an invoice saves it straight away, so check the invoice it creates. Two
+  kinds of invoice line are not rounded: one you did not change on an invoice with a payment
+  recorded, and one that takes the last of an older order line with a whole-yen unit price, which
+  bills exactly what is left of it.
+- **Older yen invoices that owe a fraction of a yen can be paid off.** Mark paid now rounds the
+  payment to what the currency can hold. A payment within a yen of the balance settles it, and one
+  that rounds to zero is refused with a message. The payment history records the amount that was
+  settled. Core's own Pay drawer does the same.
+
+### Added
+
+- **Core's REST API can be turned off.** Set `LARAVEL_CRM_API_ENABLED=false` and core registers no
+  `/crm/api/v2` routes. The default is `true`. The panel does not use the API, so it works either
+  way. If you cache config or routes, rebuild both caches after changing it.
+
 ## [1.5.7] - 2026-12-13
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.8. Core 2.7.8 is a bug-fix

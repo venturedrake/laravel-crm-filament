@@ -75,7 +75,7 @@ class EditDeal extends EditRecord
         // contacts of each other, as core 2.5.0 does (#94).
         app(PersonService::class)->linkToOrganization($person, $organization);
 
-        app(DealService::class)->update(FormPayload::wrap($data), $record, $person, $organization);
+        app(DealService::class)->update(FormPayload::document($data), $record, $person, $organization);
         DealResource::saveCrmCustomFields($data, $record);
 
         return $record->refresh();

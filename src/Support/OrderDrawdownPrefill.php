@@ -41,7 +41,7 @@ class OrderDrawdownPrefill
      */
     public static function invoiceProducts(Order $order): array
     {
-        return self::products($order, InvoiceLine::class, 'invoice', function ($orderProduct, float $remaining): array {
+        return self::products($order, InvoiceLine::class, 'invoice', function ($orderProduct, float $remaining) use ($order): array {
             $priceCents = (int) $orderProduct->getRawOriginal('price');
             $rate = LineItemsRepeater::resolveTaxRate(
                 $orderProduct->product_id !== null ? (int) $orderProduct->product_id : null
@@ -51,8 +51,9 @@ class OrderDrawdownPrefill
             // line: integer cents, and the invoice that takes the last of
             // the quantity bills exactly what is left, so 1.25 + 1.25 of
             // 833.33 comes to 833.33. InvoiceService prices the saved line
-            // the same way.
-            $cents = $orderProduct->invoiceLineCents($remaining, $priceCents, $rate);
+            // the same way, except that it rounds the unit price to the
+            // currency first: core 2.7.9 bills 1000 x 0.50 yen as 1000.
+            $cents = $orderProduct->invoiceLineCents($remaining, $priceCents, $rate, null, $order->getAttribute('currency'));
 
             return [
                 'id' => $orderProduct->product_id,
@@ -97,18 +98,21 @@ class OrderDrawdownPrefill
      * whole tax amount, which then flowed into amount_due, the PDF and the
      * portal.
      *
+     * Pass the order's $currency so a yen invoice's header is prefilled in
+     * whole yen. InvoiceService sums it again from the lines it saves.
+     *
      * @param  array<int, array<string, mixed>>  $products
      * @return array{sub_total: float, tax: float, total: float}
      */
-    public static function totalsFor(array $products): array
+    public static function totalsFor(array $products, ?string $currency = null): array
     {
         $subTotal = 0;
         $tax = 0;
 
         // In integer cents, as core's DocumentTotals sums the saved lines.
         foreach ($products as $row) {
-            $subTotal += Money::toInteger($row['amount'] ?? 0) ?? 0;
-            $tax += Money::toInteger($row['tax_amount'] ?? 0) ?? 0;
+            $subTotal += Money::toInteger($row['amount'] ?? 0, $currency) ?? 0;
+            $tax += Money::toInteger($row['tax_amount'] ?? 0, $currency) ?? 0;
         }
 
         return [

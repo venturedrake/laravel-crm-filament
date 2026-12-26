@@ -1,17 +1,17 @@
 <?php
 
+use Illuminate\Support\Str;
+use VentureDrake\LaravelCrm\Models\TaxRate;
 use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
 
-function recalcFormTotalsInvoke(array $rows): array
+function recalcFormTotalsInvoke(array $rows, ?string $currency = null): array
 {
     $form = ['sub_total' => null, 'tax' => null, 'total' => null];
 
-    $get = function (string $path) use ($rows) {
-        if ($path === '../') {
-            return $rows;
-        }
-
-        return null;
+    $get = fn (string $path) => match ($path) {
+        '../' => $rows,
+        '../../currency' => $currency,
+        default => null,
     };
 
     $set = function (string $path, $value) use (&$form): void {
@@ -123,4 +123,18 @@ it('handles a null result from $get gracefully (no rows yet hydrated)', function
     expect($form['sub_total'])->toBe(0.0);
     expect($form['tax'])->toBe(0.0);
     expect($form['total'])->toBe(0.0);
+});
+
+it('sums the lines of a yen document in whole yen', function () {
+    // Lines saved before core 2.7.9 can still carry a fraction of a yen. The
+    // services tax the rounded amount on save, at the line's current rate.
+    TaxRate::create(['external_id' => (string) Str::uuid(), 'name' => 'Default', 'rate' => 10, 'default' => 1]);
+
+    $rows = [
+        'uuid-1' => ['amount' => 100.5, 'tax_amount' => 10.05],
+        'uuid-2' => ['amount' => 100.5, 'tax_amount' => 10.05],
+    ];
+
+    expect(recalcFormTotalsInvoke($rows, 'JPY'))->toBe(['sub_total' => 202.0, 'tax' => 20.0, 'total' => 222.0])
+        ->and(recalcFormTotalsInvoke($rows))->toBe(['sub_total' => 201.0, 'tax' => 20.1, 'total' => 221.1]);
 });

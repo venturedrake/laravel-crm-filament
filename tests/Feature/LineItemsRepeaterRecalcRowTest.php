@@ -177,3 +177,24 @@ it('reads a masked unit price when pricing the line', function () {
 
     expect($row['amount'])->toBe(2400.0);
 });
+
+it('rounds a yen line and its tax to whole yen, as core 2.7.9 saves them', function () {
+    TaxRate::create([
+        'external_id' => (string) Str::uuid(),
+        'name' => 'Default',
+        'rate' => 10,
+        'default' => 1,
+    ]);
+
+    $line = ['id' => null, 'unit_price' => 333, 'quantity' => 2.5];
+
+    // 333 x 2.5 is 832.5, and 10% of 833 is 83.3.
+    $yen = recalcRowInvoke([...$line, '../../currency' => 'JPY'], 'unit_price');
+    expect($yen['amount'])->toBe(833.0)
+        ->and($yen['tax_amount'])->toBe(83.0);
+
+    // No currency on the form: still to the cent.
+    $none = recalcRowInvoke($line, 'unit_price');
+    expect($none['amount'])->toBe(832.5)
+        ->and($none['tax_amount'])->toBe(83.25);
+});

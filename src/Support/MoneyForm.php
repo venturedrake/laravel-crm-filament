@@ -42,11 +42,16 @@ class MoneyForm
      *
      * Filament's own ->money() cannot do this: its $divideBy argument defaults
      * to 0, which is falsy, so it never divides and renders stored cents 100x
-     * too large. Routing through cknow's money() — the helper every core Blade
-     * view, PDF and mail template uses — is what keeps /admin byte-identical
-     * to /crm.
+     * too large. Routing through core's crm_money() — the helper every core
+     * Blade view, PDF and mail template uses — is what keeps /admin
+     * byte-identical to /crm.
      *
-     * money() throws UnknownCurrencyException on anything that is not an ISO
+     * Not cknow's money(): amounts are stored x 100 in every currency, but
+     * money() reads an integer in the currency's own ISO minor units, so it
+     * shows yen 100x too big and Kuwaiti dinar 10x too small. crm_money()
+     * (core 2.7.9, #171) rescales the stored amount first.
+     *
+     * crm_money() throws UnknownCurrencyException on anything that is not an ISO
      * code, and `currency` is a free-text field in several places (the Product
      * form and the line-item repeater both accept any three characters). A
      * throw here would escape from inside a table row or infolist entry and
@@ -64,7 +69,7 @@ class MoneyForm
         $currency = $currency ?: config('laravel-crm.default_currency', 'USD');
 
         try {
-            return (string) money($amount, $currency);
+            return (string) crm_money($amount, $currency);
         } catch (\Throwable $e) {
             return trim(number_format($amount / 100, 2) . ' ' . $currency);
         }

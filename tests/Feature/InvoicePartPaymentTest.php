@@ -22,11 +22,11 @@ beforeEach(function () {
     actingAsCrmAdmin();
 });
 
-function partPaymentInvoice(float $total = 100.0): Invoice
+function partPaymentInvoice(float $total = 100.0, string $currency = 'USD'): Invoice
 {
     $invoice = Invoice::create([
         'external_id' => (string) Str::uuid(),
-        'currency' => 'USD',
+        'currency' => $currency,
     ]);
     $invoice->total = $total; // the setter stores cents
     $invoice->save();
@@ -174,4 +174,60 @@ it('badges a part-paid invoice', function () {
 
     payInvoiceFromList($invoice->fresh(), 60.0);
     expect($heading($invoice->fresh()))->not->toContain($badge);
+});
+
+it('records a yen payment in whole yen', function () {
+    $invoice = partPaymentInvoice(220.0, 'JPY');
+
+    payInvoiceFromList($invoice, 40.4)
+        ->assertHasNoActionErrors()
+        ->assertNotified(ucfirst(__('laravel-crm::lang.invoice_payment_recorded', [
+            'amount' => '¥40',
+            'due' => '¥180',
+        ])));
+
+    $invoice->refresh();
+    expect((int) $invoice->getRawOriginal('amount_paid'))->toBe(4000)
+        ->and((int) $invoice->getRawOriginal('amount_due'))->toBe(18000)
+        ->and(InvoicePayment::where('invoice_id', $invoice->id)->pluck('amount')->all())->toBe([4000]);
+});
+
+it('settles an older yen balance with a fraction of a yen owing', function (float $payment) {
+    // Saved before core 2.7.9 rounded yen lines: owes 100.50, shown as ¥101.
+    $invoice = partPaymentInvoice(100.5, 'JPY');
+
+    payInvoiceFromList($invoice, $payment)
+        ->assertHasNoActionErrors()
+        ->assertNotified(ucfirst(__('laravel-crm::lang.invoice_paid')));
+
+    $invoice->refresh();
+    expect((int) $invoice->getRawOriginal('amount_paid'))->toBe(10050)
+        ->and((int) $invoice->getRawOriginal('amount_due'))->toBe(0)
+        ->and($invoice->fully_paid_at)->not->toBeNull()
+        // The history holds what was settled, not what was typed.
+        ->and(InvoicePayment::where('invoice_id', $invoice->id)->pluck('amount')->all())->toBe([10050]);
+})->with([
+    'the balance as shown' => 101.0,
+    'the exact balance, as prefilled' => 100.5,
+    'rounded down' => 100.0,
+]);
+
+it('still refuses a yen payment above the balance as shown', function () {
+    $invoice = partPaymentInvoice(100.5, 'JPY');
+
+    payInvoiceFromList($invoice, 102)->assertHasActionErrors(['amount']);
+
+    expect((int) $invoice->fresh()->getRawOriginal('amount_paid'))->toBe(0);
+});
+
+it('refuses a payment that rounds to zero in the currency', function () {
+    $invoice = partPaymentInvoice(220.0, 'JPY');
+
+    payInvoiceFromList($invoice, 0.4)
+        ->assertNotified(ucfirst(__('laravel-crm::lang.payment_rounds_to_zero', ['amount' => '¥0'])));
+
+    $invoice->refresh();
+    expect((int) $invoice->getRawOriginal('amount_paid'))->toBe(0)
+        ->and($invoice->fully_paid_at)->toBeNull()
+        ->and(InvoicePayment::where('invoice_id', $invoice->id)->count())->toBe(0);
 });

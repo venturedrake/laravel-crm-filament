@@ -84,7 +84,7 @@ trait HasOrderConvertToInvoiceAction
         // OrderDrawdownPrefill. Totals are recomputed from the prefilled lines
         // so a partial invoice's header matches its own body.
         $products = OrderDrawdownPrefill::invoiceProducts($record);
-        $totals = OrderDrawdownPrefill::totalsFor($products);
+        $totals = OrderDrawdownPrefill::totalsFor($products, $record->getAttribute('currency'));
 
         return [
             'order_id' => $record->id,

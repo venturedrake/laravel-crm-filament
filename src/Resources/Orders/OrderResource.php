@@ -653,11 +653,13 @@ class OrderResource extends Resource
     protected static function buildPurchaseOrderPayloadFromOrderStatic(Order $record): array
     {
         $products = [];
+        $currency = $record->getAttribute('currency');
 
         foreach ($record->orderProducts()->orderBy('order')->orderBy('id')->get() as $orderProduct) {
-            $unitPrice = static::resolveSupplierUnitPriceStatic($orderProduct, $record->currency);
-            // Integer cents, as PurchaseOrderService prices the saved line.
-            $amount = (float) MoneyForm::centsToForm(LineAmount::amountCents(Money::toInteger($unitPrice) ?? 0, $orderProduct->quantity));
+            $unitPrice = static::resolveSupplierUnitPriceStatic($orderProduct, $currency);
+            // Only the amount is rounded to the currency, not the unit price
+            // it is worked out from: 1000 x 0.50 yen is 500, not 1000.
+            $amount = (float) MoneyForm::centsToForm(LineAmount::amountCents(Money::toInteger($unitPrice) ?? 0, $orderProduct->quantity, $currency));
 
             $products[] = [
                 'id' => $orderProduct->product_id,
@@ -675,7 +677,7 @@ class OrderResource extends Resource
             'reference' => $record->reference,
             'issue_date' => now(),
             'delivery_date' => now()->addDays(14),
-            'currency' => $record->currency,
+            'currency' => $currency,
             'delivery_type' => 'pickup',
             'delivery_instructions' => null,
             'terms' => null,

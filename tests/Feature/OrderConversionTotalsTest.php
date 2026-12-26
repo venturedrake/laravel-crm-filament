@@ -207,3 +207,31 @@ it('still converts to a delivery while something is outstanding', function () {
     expect($delivery->deliveryProducts)->toHaveCount(1)
         ->and((float) $delivery->deliveryProducts->first()->quantity)->toBe(10.0);
 });
+
+it('converts a yen order into an invoice in whole yen', function () {
+    $this->order->update(['currency' => 'JPY']);
+    // 333 x 2.5 is 832.5, billed as 833; 10% of that is 83.3, billed as 83.
+    $this->orderProduct->update(['quantity' => 2.5, 'price' => 333, 'amount' => 833]);
+
+    $products = OrderDrawdownPrefill::invoiceProducts($this->order->fresh());
+
+    expect($products[0]['amount'])->toEqual(833)
+        ->and($products[0]['tax_amount'])->toEqual(83);
+
+    callOrderHeaderAction('convertToInvoice', $this->order->fresh(), [
+        'invoiceService' => app(InvoiceService::class),
+    ]);
+
+    $invoice = Invoice::where('order_id', $this->order->id)->firstOrFail();
+
+    expect((int) $invoice->subtotal)->toBe(83300)
+        ->and((int) $invoice->tax)->toBe(8300)
+        ->and((int) $invoice->total)->toBe(91600);
+});
+
+it('totals the prefilled lines in the currency it is given', function () {
+    $products = [['amount' => 832.5, 'tax_amount' => 83.25]];
+
+    expect(OrderDrawdownPrefill::totalsFor($products, 'JPY'))->toEqual(['sub_total' => 833, 'tax' => 83, 'total' => 916])
+        ->and(OrderDrawdownPrefill::totalsFor($products))->toEqual(['sub_total' => 832.5, 'tax' => 83.25, 'total' => 915.75]);
+});

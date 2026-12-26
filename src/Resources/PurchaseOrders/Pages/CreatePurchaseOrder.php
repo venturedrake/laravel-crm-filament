@@ -41,7 +41,7 @@ class CreatePurchaseOrder extends CreateRecord
         // Core 2.7.6 pushes the new document to Xero inside the save: a
         // rejection rolls everything back and is shown by the trait.
         $record = $this->surfacingServiceValidation(
-            fn () => $purchaseOrderService->create(FormPayload::wrap($data), $person, $organization),
+            fn () => $purchaseOrderService->create(FormPayload::document($data), $person, $organization),
         );
 
         // Saved, but not sent to Xero (`laravel-crm.xero.require_push` off).
