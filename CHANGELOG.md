@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.5.8] - 2026-12-26
+
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.9. Core 2.7.9 is a bug-fix
 release. It shows amounts in JPY, KWD and other currencies without two decimals at the right scale,
 and the panel had the same bug. USD, EUR, AUD and other two-decimal currencies look the same as
@@ -1405,6 +1407,7 @@ These landed on `develop` after 1.0.0 and were never written up. They ship in 1.
 - Filament `^4.0 | ^5.0` (`filament/filament`, `filament/forms`, `filament/tables`)
 - `venturedrake/laravel-crm` `^2.0`
 
+[1.5.8]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.8
 [1.5.7]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.7
 [1.5.6]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.6
 [1.5.5]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.5
