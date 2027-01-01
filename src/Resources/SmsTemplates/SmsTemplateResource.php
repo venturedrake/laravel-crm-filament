@@ -13,6 +13,7 @@ use VentureDrake\LaravelCrm\Models\SmsTemplate;
 use VentureDrake\LaravelCrmFilament\Resources\SmsTemplates\Pages\CreateSmsTemplate;
 use VentureDrake\LaravelCrmFilament\Resources\SmsTemplates\Pages\EditSmsTemplate;
 use VentureDrake\LaravelCrmFilament\Resources\SmsTemplates\Pages\ListSmsTemplates;
+use VentureDrake\LaravelCrmFilament\Support\SmsPlaceholders;
 
 class SmsTemplateResource extends Resource
 {
@@ -48,8 +49,10 @@ class SmsTemplateResource extends Resource
                 ->required()
                 ->rows(6)
                 ->maxLength(1530)
+                ->live(onBlur: true)
                 ->helperText('Max 1530 characters (≈10 SMS segments).')
                 ->columnSpanFull(),
+            SmsPlaceholders::notice(),
         ]);
     }
 

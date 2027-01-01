@@ -101,9 +101,9 @@ it('reads email and phone off the primary row of the eager-loaded collections', 
     $source = file_get_contents(__DIR__ . '/../../src/Resources/People/PersonResource.php');
 
     expect($source)->toContain("Tables\\Columns\\TextColumn::make('email')");
-    expect($source)->toContain('primaryContactDetail($record, \'emails\')?->address');
+    expect($source)->toContain('primaryContactDetail($record, \'emails\', \'address\')?->address');
     expect($source)->toContain("Tables\\Columns\\TextColumn::make('phone')");
-    expect($source)->toContain('primaryContactDetail($record, \'phones\')?->number');
+    expect($source)->toContain('primaryContactDetail($record, \'phones\', \'number\')?->number');
 });
 
 it('drops the prior first_name / last_name columns', function () {

@@ -59,6 +59,31 @@ trait SurfacesServiceValidation
         }
     }
 
+    /**
+     * Put the errors of a core service on the form's own fields: RoleService
+     * reports a taken name under `name`, and the field is at `data.name`.
+     * For a service whose error keys are this form's field names.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $save
+     * @return T
+     *
+     * @throws ValidationException
+     */
+    protected function surfacingServiceFieldErrors(callable $save): mixed
+    {
+        try {
+            return $save();
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(
+                collect($exception->errors())
+                    ->mapWithKeys(fn (array $messages, string $field): array => ["data.{$field}" => $messages])
+                    ->all(),
+            );
+        }
+    }
+
     public static function firstServiceValidationMessage(ValidationException $exception): string
     {
         $messages = $exception->errors();

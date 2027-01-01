@@ -128,11 +128,11 @@ it('saves the totals the form shows when one line of an older yen document is ed
     expect(yenSaveStoredTotals($document))->toBe($totals)
         ->and($document->{$relation}()->orderBy('order')->get()->map(fn ($line): int => (int) $line->getRawOriginal('amount'))->all())->toBe([$amount * 100, 10100]);
 })->with([
-    // 2 x 100.50; core rounds an invoice's unit price first, so 2 x 101.
-    'quote' => [Quote::class, 'quoteProducts', EditQuote::class, 201],
-    'order' => [Order::class, 'orderProducts', EditOrder::class, 201],
+    // The unit price opens at 101 yen, so 2 x 101.
+    'quote' => [Quote::class, 'quoteProducts', EditQuote::class, 202],
+    'order' => [Order::class, 'orderProducts', EditOrder::class, 202],
     'invoice' => [Invoice::class, 'invoiceLines', EditInvoice::class, 202],
-    'purchase order' => [PurchaseOrder::class, 'purchaseOrderLines', EditPurchaseOrder::class, 201],
+    'purchase order' => [PurchaseOrder::class, 'purchaseOrderLines', EditPurchaseOrder::class, 202],
 ]);
 
 it('shows the tax and the invoice amount an older untouched line is saved with', function (string $model, string $relation, string $page, array $line, array $totals) {
@@ -202,12 +202,9 @@ it('rounds posted line amounts only in a currency that needs it', function (?str
 
 it('splits an older yen quote into orders that add up to it', function (float $price, float $quantity, float $first, array $amounts) {
     $quote = yenSaveOlderDocument(Quote::class, 'quoteProducts', 1, ['quantity' => $quantity, 'price' => $price, 'amount' => $price * $quantity]);
-    $order = app(OrderService::class)->create(FormPayload::wrap(yenSaveOrderPayload($quote)));
-
-    $component = livewire(EditOrder::class, ['record' => $order->fresh()->external_id]);
-    $component->set('data.products.' . array_key_first($component->get('data.products')) . '.quantity', $first)
-        ->call('save')
-        ->assertHasNoFormErrors();
+    $payload = yenSaveOrderPayload($quote);
+    $payload['products'][0] = [...$payload['products'][0], 'quantity' => $first, 'amount' => $price * $first];
+    $order = app(OrderService::class)->create(FormPayload::document($payload));
 
     expect([yenSaveStoredTotals($order)[0], yenSaveOrderPayload($quote)['products'][0]['amount']])->toEqual($amounts)
         ->and(array_sum($amounts))->toEqual($price * $quantity);
@@ -223,7 +220,10 @@ it('converts an older yen quote into an order in whole yen', function () {
 
     (new ReflectionMethod(ViewQuote::class, 'quoteConvertToOrderAction'))->invoke(new ViewQuote)->record($quote)->call();
 
-    expect(yenSaveStoredTotals(Order::where('quote_id', $quote->id)->firstOrFail()))->toBe([101.0, 10.0, 111.0]);
+    $order = Order::where('quote_id', $quote->id)->firstOrFail();
+    // The price stays the one that was agreed.
+    expect(yenSaveStoredTotals($order))->toBe([101.0, 10.0, 111.0])
+        ->and(yenSaveStoredLine($order, 'orderProducts'))->toEqual([100.5, 101]);
 });
 
 /** A dollar document with one line, its amount not the price x quantity. */
@@ -307,11 +307,11 @@ it('taxes a line on a deleted product at that product\'s rate, as the services d
     $component = livewire(EditQuote::class, ['record' => $quote->external_id]);
     $component->set('data.products.' . array_key_first($component->get('data.products')) . '.quantity', 2);
 
-    // 10% of 201 and 20% of 101.
-    expect(yenSaveShownTotals($component))->toBe([302.0, 40.0, 342.0]);
+    // 10% of 202 and 20% of 101.
+    expect(yenSaveShownTotals($component))->toBe([303.0, 40.0, 343.0]);
 
     $component->call('save')->assertHasNoFormErrors();
-    expect(yenSaveStoredTotals($quote))->toBe([302.0, 40.0, 342.0]);
+    expect(yenSaveStoredTotals($quote))->toBe([303.0, 40.0, 343.0]);
 });
 
 it('shows what an invoice from an older yen order is saved with', function (float $quantity, float $amount, float $tax, array $edits, array $totals) {
@@ -344,8 +344,8 @@ it('shows what an invoice from an older yen order is saved with', function (floa
     'a quantity put back' => [2.5, 832.5, 83.25, [['quantity', 2], ['quantity', 2.5]], [3330.0, 333.0, 3663.0]],
 ]);
 
-it('keeps an older yen amount when the currency is changed and put back', function () {
-    // Priced before core 2.7.9 rounded the unit price: 2 x 100.50, not 2 x 101.
+it('saves an older yen amount at the rounded unit price when the currency is changed and put back', function () {
+    // Saved as 2 x 100.50; it opens as 2 x 101.
     $quote = yenSaveOlderDocument(Quote::class, 'quoteProducts', 1, ['quantity' => 2, 'amount' => 201, 'tax_amount' => 2010]);
 
     livewire(EditQuote::class, ['record' => $quote->external_id])
@@ -354,7 +354,7 @@ it('keeps an older yen amount when the currency is changed and put back', functi
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(yenSaveStoredTotals($quote))->toBe([201.0, 20.0, 221.0]);
+    expect(yenSaveStoredTotals($quote))->toBe([202.0, 20.0, 222.0]);
 });
 
 it('prices a line typed in yen to the cent when the currency changes to dollars', function (string $model, string $page, array $fields) {
@@ -410,36 +410,80 @@ function yenSaveStoredLine($document, string $relation): array
     return [$line->getRawOriginal('price') / 100, $line->getRawOriginal('amount') / 100];
 }
 
-it('lets a yen quote with a fractional unit price be accepted and rejected', function (string $currency, float $price, float $quantity, array $line) {
-    [$component, $row] = yenSaveDollarForm(CreateQuote::class, fields: ['title' => 'Yen quote', 'currency' => $currency]);
-    $component->set("{$row}.unit_price", $price)
-        ->set("{$row}.quantity", $quantity)
-        ->set('data.currency', 'JPY')
+it('refuses a unit price the currency cannot hold, and saves one it can', function (string $model, string $relation, string $page, array $fields, string $currency, float $refused, float $accepted, array $line) {
+    [$component, $row] = yenSaveDollarForm($page, fields: [...$fields, 'currency' => $currency]);
+
+    $component->set("{$row}.unit_price", $refused)
+        ->set("{$row}.quantity", 3)
         ->call('create')
-        ->assertHasNoFormErrors();
+        ->assertHasErrors(["{$row}.unit_price"]);
+    expect($model::query()->count())->toBe(0);
 
-    $quote = Quote::query()->latest('id')->firstOrFail();
-    expect(yenSaveStoredLine($quote, 'quoteProducts'))->toEqual($line);
-
-    livewire(ListQuotes::class)
-        ->assertTableActionVisible('accept', $quote)
-        ->assertTableActionVisible('reject', $quote);
+    $component->set("{$row}.unit_price", $accepted)->call('create')->assertHasNoFormErrors();
+    expect(yenSaveStoredLine($model::query()->latest('id')->firstOrFail(), $relation))->toEqual($line);
 })->with([
-    'typed in yen' => ['JPY', 100.5, 3, [100.5, 302]],
-    'under a yen' => ['JPY', 0.5, 1000, [0.5, 500]],
-    'switched from dollars' => ['USD', 19.99, 100, [19.99, 1999]],
+    'quote' => [Quote::class, 'quoteProducts', CreateQuote::class, ['title' => 'New quote']],
+    'order' => [Order::class, 'orderProducts', CreateOrder::class, []],
+    'invoice' => [Invoice::class, 'invoiceLines', CreateInvoice::class, []],
+    'purchase order' => [PurchaseOrder::class, 'purchaseOrderLines', CreatePurchaseOrder::class, []],
+])->with([
+    'yen' => ['JPY', 100.5, 100, [100, 300]],
+    'dinar' => ['KWD', 3.456, 3.45, [3.45, 10.35]],
 ]);
 
-it('keeps the unit price of a yen line, however small', function (string $model, string $relation, string $page) {
-    $document = yenSaveOlderDocument($model, $relation, 1, ['quantity' => 1000, 'price' => 0.4, 'amount' => 400]);
+it('refuses a dollar price in yen until it is corrected', function () {
+    [$component, $row] = yenSaveDollarForm(CreateQuote::class, fields: ['title' => 'Yen quote']);
+
+    $component->set("{$row}.unit_price", 19.99)
+        ->set('data.currency', 'JPY')
+        ->call('create')
+        ->assertHasErrors(["{$row}.unit_price"]);
+
+    $component->set('data.currency', 'USD')->call('create')->assertHasNoFormErrors();
+    expect(yenSaveStoredLine(Quote::query()->latest('id')->firstOrFail(), 'quoteProducts'))->toEqual([19.99, 49.98]);
+});
+
+it('cuts a dinar price to the cent when the currency changes to dollars', function () {
+    [$component, $row] = yenSaveDollarForm(CreateQuote::class, fields: ['title' => 'Dinar quote', 'currency' => 'KWD']);
+
+    $component->set("{$row}.unit_price", 3.456)->set('data.currency', 'USD');
+    expect((float) $component->get("{$row}.unit_price"))->toBe(3.46);
+
+    $component->call('create')->assertHasNoFormErrors();
+});
+
+it('keeps a fraction of a yen on a deal', function () {
+    [$component, $row] = yenSaveDollarForm(CreateDeal::class, 'price', ['title' => 'Yen deal', 'currency' => 'JPY']);
+    $component->set("{$row}.price", 100.5)->call('create')->assertHasNoFormErrors();
+
+    expect((int) Deal::query()->latest('id')->firstOrFail()->dealProducts()->first()->getRawOriginal('price'))->toBe(10050);
+});
+
+it('fills in a catalogue price the document currency can hold', function (string $page, string $priceField, float $price) {
+    $this->product->productPrices()->create(['external_id' => (string) Str::uuid(), 'unit_price' => 18.49, 'currency' => 'USD']);
+
+    [$component, $row] = yenSaveDollarForm($page, $priceField, ['title' => 'Yen', 'currency' => 'JPY']);
+    $component->set("{$row}.id", null)->set("{$row}.id", $this->product->id);
+
+    expect((float) $component->get("{$row}.{$priceField}"))->toBe($price);
+})->with([
+    'quote' => [CreateQuote::class, 'unit_price', 18.0],
+    'deal' => [CreateDeal::class, 'price', 18.49],
+]);
+
+it('opens an older yen line at a unit price of whole yen', function (string $model, string $relation, string $page) {
+    $document = yenSaveOlderDocument($model, $relation, 1, ['quantity' => 1000, 'price' => 0.5, 'amount' => 500]);
+    $document->update(['subtotal' => 500, 'tax' => 50, 'total' => 530]);
+
+    // The 20 taken off the total stays off.
     $component = livewire($page, ['record' => $document->external_id]);
-    $component->set('data.products.' . array_key_first($component->get('data.products')) . '.quantity', 1100);
-    expect(yenSaveShownTotals($component))->toBe([440.0, 44.0, 484.0]);
+    expect(yenSaveShownTotals($component))->toBe([1000.0, 100.0, 1080.0])
+        ->and((float) $component->get('data.products.' . array_key_first($component->get('data.products')) . '.unit_price'))->toBe(1.0)
+        // Nothing is stored until the user saves.
+        ->and(yenSaveStoredLine($document, $relation))->toEqual([0.5, 500]);
 
     $component->call('save')->assertHasNoFormErrors();
-
-    expect(yenSaveStoredLine($document, $relation))->toEqual([0.4, 440])
-        ->and(yenSaveStoredTotals($document))->toBe([440.0, 44.0, 484.0]);
+    expect(yenSaveStoredLine($document, $relation))->toEqual([1, 1000]);
 })->with([
     'quote' => [Quote::class, 'quoteProducts', EditQuote::class],
     'order' => [Order::class, 'orderProducts', EditOrder::class],
@@ -447,23 +491,23 @@ it('keeps the unit price of a yen line, however small', function (string $model,
 ]);
 
 it('gives a dollar document saved in yen by mistake its cents back', function (string $model, string $relation, string $page) {
-    $document = yenSaveDollarDocument($model, $relation, ['quantity' => 3, 'price' => 19.99, 'amount' => 59.97], ['subtotal' => 59.97, 'tax' => 6, 'total' => 65.97]);
+    $document = yenSaveDollarDocument($model, $relation, ['quantity' => 2.5, 'price' => 333, 'amount' => 832.5], ['subtotal' => 832.5, 'tax' => 83.25, 'total' => 915.75]);
 
     livewire($page, ['record' => $document->external_id])->set('data.currency', 'JPY')->call('save')->assertHasNoFormErrors();
-    expect(yenSaveStoredTotals($document))->toBe([60.0, 6.0, 66.0]);
+    expect(yenSaveStoredTotals($document))->toBe([833.0, 83.0, 916.0]);
 
     // Changed once too often on the way back.
     $component = livewire($page, ['record' => $document->external_id])
         ->set('data.currency', 'USD')
         ->set('data.currency', 'JPY');
-    expect(yenSaveShownTotals($component))->toBe([60.0, 6.0, 66.0]);
+    expect(yenSaveShownTotals($component))->toBe([833.0, 83.0, 916.0]);
 
     $component->set('data.currency', 'USD');
-    expect(yenSaveShownTotals($component))->toBe([59.97, 6.0, 65.97]);
+    expect(yenSaveShownTotals($component))->toBe([832.5, 83.25, 915.75]);
     $component->call('save')->assertHasNoFormErrors();
 
-    expect(yenSaveStoredLine($document, $relation))->toEqual([19.99, 59.97])
-        ->and(yenSaveStoredTotals($document))->toBe([59.97, 6.0, 65.97]);
+    expect(yenSaveStoredLine($document, $relation))->toEqual([333, 832.5])
+        ->and(yenSaveStoredTotals($document))->toBe([832.5, 83.25, 915.75]);
 
     if ($document instanceof Quote) {
         livewire(ListQuotes::class)->assertTableActionVisible('accept', $document);
@@ -501,21 +545,21 @@ it('rounds an older yen amount once, so the quote can still be accepted', functi
     livewire(ListQuotes::class)->assertTableActionVisible('accept', $quote);
 });
 
-it('prices an invoice line from the rounded unit price, as core saves it', function () {
+it('prices a line added with the form\'s own button, as core saves it', function () {
     // The row as the form's own button adds it.
     $component = livewire(CreateInvoice::class)
         ->fillForm(['currency' => 'JPY'])
         ->callAction(TestAction::make('add')->schemaComponent('products'));
     $row = 'data.products.' . array_key_first($component->get('data.products'));
     $component->set("{$row}.id", $this->product->id)
-        ->set("{$row}.unit_price", 100.5)->set("{$row}.quantity", 3);
-    expect(yenSaveShownTotals($component))->toBe([303.0, 30.0, 333.0]);
+        ->set("{$row}.unit_price", 333)->set("{$row}.quantity", 2.5);
+    expect(yenSaveShownTotals($component))->toBe([833.0, 83.0, 916.0]);
 
     $component->call('create')->assertHasNoFormErrors();
-    expect(yenSaveStoredTotals(Invoice::query()->latest('id')->firstOrFail()))->toBe([303.0, 30.0, 333.0]);
+    expect(yenSaveStoredTotals(Invoice::query()->latest('id')->firstOrFail()))->toBe([833.0, 83.0, 916.0]);
 });
 
-it('converts an order to a purchase order at the unit price times the quantity', function (string $class, string $method, float $price, float $amount) {
+it('converts an order to a purchase order at a unit price of whole yen', function (string $class, string $method, float $price, float $rounded, float $amount) {
     $order = yenSaveOlderDocument(Order::class, 'orderProducts', 1, ['quantity' => 1000, 'price' => $price, 'amount' => $price * 1000]);
     $isStatic = $class === OrderResource::class;
     $page = $isStatic ? null : (new ReflectionClass($class))->newInstanceWithoutConstructor();
@@ -529,12 +573,12 @@ it('converts an order to a purchase order at the unit price times the quantity',
     app(PurchaseOrderService::class)->create(FormPayload::wrap($payload));
 
     $purchaseOrder = PurchaseOrder::query()->latest('id')->firstOrFail();
-    expect(yenSaveStoredLine($purchaseOrder, 'purchaseOrderLines'))->toEqual([$price, $amount])
+    expect(yenSaveStoredLine($purchaseOrder, 'purchaseOrderLines'))->toEqual([$rounded, $amount])
         ->and(yenSaveStoredTotals($purchaseOrder))->toEqual([$amount, $amount / 10, $amount + $amount / 10]);
 })->with([
     'row action' => [OrderResource::class, 'buildPurchaseOrderPayloadFromOrderStatic'],
     'page action' => [ViewOrder::class, 'purchaseOrderLineFromOrderProduct'],
-])->with([[0.5, 500.0], [0.4, 400.0]]);
+])->with([[0.5, 1, 1000.0], [100.4, 100, 100000.0]]);
 
 it('prices a follow-up order from the unit price when the quote line was', function (float $price, float $amount) {
     $quote = yenSaveOlderDocument(Quote::class, 'quoteProducts', 1, ['quantity' => 1000, 'price' => $price, 'amount' => $price * 1000]);
@@ -573,14 +617,14 @@ it('opens a dollar invoice at its stored amounts', function () {
 });
 
 it('keeps a dollar amount that matches in yen when both saves are on the same page', function (string $model, string $relation, string $page) {
-    $document = yenSaveDollarDocument($model, $relation, ['quantity' => 10, 'price' => 19.99, 'amount' => 200], ['subtotal' => 200, 'tax' => 20, 'total' => 220]);
+    $document = yenSaveDollarDocument($model, $relation, ['quantity' => 1.5, 'price' => 13, 'amount' => 20], ['subtotal' => 20, 'tax' => 2, 'total' => 22]);
     $component = livewire($page, ['record' => $document->external_id]);
 
     foreach (['JPY', 'USD', 'JPY', 'USD'] as $currency) {
         $component->set('data.currency', $currency)->call('save')->assertHasNoFormErrors();
 
-        expect(yenSaveStoredTotals($document))->toBe([200.0, 20.0, 220.0])
-            ->and(yenSaveStoredLine($document, $relation))->toEqual([19.99, 200]);
+        expect(yenSaveStoredTotals($document))->toBe([20.0, 2.0, 22.0])
+            ->and(yenSaveStoredLine($document, $relation))->toEqual([13, 20]);
     }
 })->with([
     'quote' => [Quote::class, 'quoteProducts', EditQuote::class],

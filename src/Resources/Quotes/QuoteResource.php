@@ -364,7 +364,7 @@ class QuoteResource extends Resource
             ->modalHeading('Send quote')
             ->modalSubmitActionLabel('Send')
             ->schema(fn (Quote $record): array => [
-                DocumentMail::toField(fn (): ?string => $record->person?->getPrimaryEmail()?->address),
+                DocumentMail::toField(fn (): ?string => $record->person?->getPrimaryEmail()?->address, $record->getRelationValue('person')),
                 TextInput::make('subject')
                     ->required()
                     // The quote number, never the reference: core 2.7.0 fixed a

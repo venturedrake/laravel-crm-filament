@@ -248,6 +248,7 @@ class SalesDetailsSection
                         ->maxLength(100),
                     Forms\Components\TextInput::make('country')
                         ->label(__('laravel-crm-filament::labels.contact.country'))
+                        ->default(fn (): string => LeadDealContactSection::defaultCountry())
                         ->maxLength(100),
                 ]),
             ])

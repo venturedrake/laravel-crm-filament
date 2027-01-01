@@ -7,6 +7,7 @@ use Throwable;
 use VentureDrake\LaravelCrmFilament\Console\Concerns\GuardsCrmV2Upgrade;
 use VentureDrake\LaravelCrmFilament\Console\Concerns\ProbesConsoleCommands;
 use VentureDrake\LaravelCrmFilament\Console\Concerns\StampsPanelDbVersion;
+use VentureDrake\LaravelCrmFilament\Support\PanelSystemCheck;
 
 /**
  * The half of the panel upgrade that touches the database.
@@ -159,6 +160,10 @@ class UpdateCommand extends Command
      * the rewrite, because Laravel keys the migrations table by filename rather
      * than by content.
      *
+     * Only this package's, as core 2.8.0's `laravelcrm:update` runs only its
+     * own: the host's pending migrations are for the host to run, with a plain
+     * `php artisan migrate`.
+     *
      * `migrate` is fatal, not a warning. A failed ALTER leaves the schema
      * behind the code, and the panel reads that schema on every page.
      */
@@ -181,8 +186,19 @@ class UpdateCommand extends Command
 
         $this->info('Running migrations...');
 
+        $paths = array_values(app(PanelSystemCheck::class)->panelMigrationFiles(app('migrator')));
+
+        // With no path `migrate` would run every migration the host has.
+        if ($paths === []) {
+            return $this->failWith('The panel migrations were not found in ' . database_path('migrations') . ' after publishing them.');
+        }
+
         try {
-            $exitCode = $this->call('migrate', ['--force' => true]);
+            $exitCode = $this->call('migrate', [
+                '--path' => $paths,
+                '--realpath' => true,
+                '--force' => true,
+            ]);
         } catch (Throwable $e) {
             return $this->failWith('Migrations failed: ' . $e->getMessage());
         }

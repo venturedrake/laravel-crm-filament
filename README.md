@@ -11,40 +11,15 @@ A native Filament plugin for [`venturedrake/laravel-crm`](https://github.com/ven
 - PHP `^8.2`
 - Laravel `^11.0 | ^12.0 | ^13.0`
 - Filament `^4.0 | ^5.0`
-- `venturedrake/laravel-crm` `~2.7.9` — any 2.7 release from 2.7.9 on. 2.7.9 is a bug-fix
-  release: amounts in JPY, KWD and other currencies without two decimals show at the right scale
-  (`crm_money()`, which the panel also uses), and lines, tax and payments in a currency with no
-  decimals round to whole units. It also adds `LARAVEL_CRM_API_ENABLED=false`, which turns off
-  core's REST API; the panel does not use that API. 2.7.8 was also a bug-fix
-  release: a new organization typed into the panel's inline "create organization" modal is saved
-  with its city, and a blank, country-only address is no longer saved on people and
-  organizations. In core's own UI, narrow-screen layouts are fixed, and pinned notes stay in
-  sync. 2.7.7 was also a bug-fix release: invoice, quote, order and purchase order PDFs print the postcode, including the
-  ones the panel's Download PDF, Preview and Send use. In core's own UI, Delete in activity
-  items no longer throws, and there are no more console errors after `wire:navigate`. 2.7.6 was also a
-  bug-fix release, and it changes how Xero works: with Xero connected, a new invoice or purchase order is
-  saved only if Xero accepts it (`Exceptions\XeroPushFailed`; set
-  `LARAVEL_CRM_XERO_REQUIRE_PUSH=false` to save it anyway with a warning), and an invoice in Xero
-  uses Xero's PDF and online link (`Support\XeroInvoiceDocument`). The panel shows the rejection
-  on its create pages and order conversions, and has the new purchase order toggle on
-  Settings → Integrations. 2.7.5 was also a bug-fix release: activity timestamps use the CRM timezone and the `date_format` and `time_format`
-  settings (`CrmTimezone::formatDateTime()`, which the panel's Activity feed and timeline also
-  use), and core's own UI saves Unallocated tasks. 2.7.4 was also a bug-fix release: core's own
-  dashboard no longer hangs (or throws on PHP 8.5) when the host app uses immutable dates
-  (`Date::use(CarbonImmutable::class)`). 2.7.3 was also a bug-fix release: it
-  reads task start and due times in the CRM timezone (`Support\CrmTimezone`), and the panel's
-  task forms, tabs, board, calendar and widgets use the same clock. 2.7.2 is a security release
-  that signs email and SMS campaign click links, so a click cannot be forged or used to redirect
-  to another site. 2.7.1 was also a security release: the panel uploads attachments
-  through core's `Support\AttachmentUpload`, which 2.7.1 added. It checks the type and size, and stores files on a private disk
-  (`laravel-crm.attachments.disk`). Before deploying, set Livewire's `temporary_file_upload.disk`
-  to a private disk; see core's
-  [Secure CRM attachment storage before upgrading](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#secure-crm-attachment-storage-before-upgrading).
-  The panel also uses what core added in 2.7.0 (quote state, pipeline stages, line amounts,
-  record search, campaign audiences). The cap is 2.8, so a new core minor version is not picked
-  up before the panel has been checked against it. If you are coming from core 2.6 or earlier,
-  take a database backup first: five of core 2.7.0's six migrations change existing rows and
-  cannot be rolled back.
+- `venturedrake/laravel-crm` `~2.8.0` — any 2.8 release. The cap is 2.9, so a new core minor version
+  is not picked up before the panel has been checked against it. Core 2.8.0 needs Livewire
+  `^3.8.12 | ^4.4.9`. **Back up your database before you upgrade**: core's migrations change
+  existing rows, and those of 2.7.0 cannot be rolled back. Then read:
+  - the [changelog](CHANGELOG.md) for what each panel release needs, and core's
+    [upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#280);
+  - [Secure CRM attachment storage before upgrading](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#secure-crm-attachment-storage-before-upgrading),
+    if you come from core 2.7.0 or earlier. The panel stores attachments on core's private disk
+    (`laravel-crm.attachments.disk`), and Livewire's `temporary_file_upload.disk` must be private too.
 - `dcblogdev/laravel-xero` `^1.1.3`, only if you use the Xero integration (`->withXero()`). See
   [Xero](#xero).
 
@@ -126,16 +101,20 @@ Two commands, mirroring the split `venturedrake/laravel-crm` uses:
 | Command | Does | When |
 | --- | --- | --- |
 | `laravelcrm:filament-upgrade` | Republishes Filament's CSS and JS (`filament:assets`) and clears the cached Filament panel components, config, routes and views. **Never touches the database, never prompts.** | Automatically, from your app's `post-autoload-dump` composer hook — so `composer install` on a production box does it too |
-| `laravelcrm:filament-update` | Runs `laravelcrm:filament-upgrade`, then `laravelcrm:update`, then publishes and runs this package's migrations. Exits non-zero if any of it fails. | Explicitly, by you or your deploy script |
+| `laravelcrm:filament-update` | Runs `laravelcrm:filament-upgrade`, then `laravelcrm:update`, then publishes and runs this package's migrations, and no others. Exits non-zero if any of it fails. | Explicitly, by you or your deploy script |
 
 `laravelcrm:filament-update` runs **`laravelcrm:update` before its own migrations** — core's schema
 underneath the panel's, since `crm_invoice_payments` carries foreign keys into core's tables. So a
 normal upgrade is two lines, not four:
 
 ```bash
-composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament
+composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament livewire/livewire
 php artisan laravelcrm:filament-update
 ```
+
+**It does not run your own app's migrations.** It did until core 2.8.0, as `laravelcrm:update` did.
+If your app has pending migrations, or your deploy script relied on this command for them, run
+`php artisan migrate` as well. `laravelcrm:filament-install` still runs all of them.
 
 Pass `--skip-crm-update` if core is already up to date and you only want this package's half.
 
@@ -162,6 +141,7 @@ On a production deploy:
 ```bash
 composer install --no-dev --optimize-autoloader   # the hook fires laravelcrm:filament-upgrade
 php artisan laravelcrm:filament-update --force    # core update + panel migrations, non-interactive
+php artisan migrate --force                       # your own app's migrations
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 ```
 
@@ -321,8 +301,8 @@ Importers route through the core CRM services (`PersonService`, `OrganizationSer
 ### v1.3 — core 2.4.3–2.4.7 parity
 
 - **Xero is optional, as it is in core from 2.4.5.** Core stopped installing
-  `dcblogdev/laravel-xero` so it can run on Guzzle 8. Without it, the Integrations page shows the
-  install command in place of a Connect button. See [Xero](#xero).
+  `dcblogdev/laravel-xero` so it can run on Guzzle 8. Without it, the Integrations page says so
+  in place of a Connect button. See [Xero](#xero).
 - **Index pages no longer query per row.** People, Organizations, Products, Deliveries and
   Purchase Orders now load their contact details, next activity, default price, shipping address
   and Xero links with the list query, as core's indexes have since 2.4.3.
@@ -384,6 +364,23 @@ Importers route through the core CRM services (`PersonService`, `OrganizationSer
   can't be deleted while products use them, custom fields start from their default, and the
   monitor form has an https/http scheme select.
 
+### Unreleased — core 2.8.0 parity
+
+- **A price the currency cannot hold is refused.** ¥18.49 or a third decimal of a Kuwaiti dinar is
+  an error on quote, order, invoice and purchase order lines. Prices the panel fills in are
+  rounded, and an older document with such a price opens with it rounded. Deals are unchanged.
+- **Dashboard totals are per currency.** Stats list one amount for each currency, and the charts
+  draw one series for each.
+- **An order made from a quote takes over its custom fields**, where the same field is on both.
+- **Convert on a lead needs permission to create deals**, and the Deals module.
+- **A contact's only email or phone counts as the primary one**, and the Send modals list the
+  addresses of a contact who has several and no primary.
+- **SMS campaigns and templates warn about placeholders an SMS cannot fill in.**
+- **A role name that is taken is an error on the form**, and roles made in the panel show up in
+  the role list.
+- **`laravelcrm:filament-update` runs only the CRM's and the panel's migrations.** See
+  [Updating](#updating).
+
 ## Xero
 
 Core `venturedrake/laravel-crm` no longer installs `dcblogdev/laravel-xero` from 2.4.5 on. That
@@ -394,8 +391,8 @@ If you use the Xero integration, require it yourself, in the same deploy as the 
 composer require dcblogdev/laravel-xero:^1.1.3
 ```
 
-Without it, nothing errors. The Integrations page shows that command instead of "Connect Xero",
-and core stops syncing. Stored Xero tokens and the `crm_xero_*` mirror tables are kept, so
+Without it, nothing errors. The Integrations page says that Xero is not available instead of
+offering "Connect Xero", and core stops syncing. Stored Xero tokens and the `crm_xero_*` mirror tables are kept, so
 installing the package restores the connection without re-authorising. Your app then stays on
 Guzzle 7.
 
@@ -549,7 +546,7 @@ Paths below assume the default `/crm` mount from the published `CrmPanelProvider
 - Email Templates, SMS Templates, Chat Widgets.
 - CRM Teams (with Team Members relation manager).
 - General settings page (key/value via `SettingService`).
-- Integrations page (Xero connect/disconnect + sync toggles, or the install command when `dcblogdev/laravel-xero` is missing; ClickSend status).
+- Integrations page (Xero connect/disconnect + sync toggles, or a notice when `dcblogdev/laravel-xero` is missing; ClickSend status).
 - Reminders page (per-user activity reminders).
 - Updates page (version check only; upgrades are run from the console).
 
@@ -572,6 +569,7 @@ Models with the core's `HasCrmFields` trait (Lead, Deal, Quote, Order, Invoice, 
 - Mapping `Field::type` (text / textarea / date / checkbox / select / select_multiple / radio / checkbox_multiple) to the right Filament component.
 - Loading `FieldValue` rows on edit.
 - Saving `FieldValue` rows on create / update via `updateOrCreate`.
+- Copying the values to an order made from a quote, for fields that both have.
 
 Define fields via the Settings cluster (`/crm/settings/fields`).
 

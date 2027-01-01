@@ -2917,30 +2917,6 @@ parameters:
 			path: src/Widgets/MonitorStatsWidget.php
 
 		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Invoice\:\:\$fully_paid_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Widgets/MonthlyRevenueChart.php
-
-		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Invoice\:\:\$total\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Widgets/MonthlyRevenueChart.php
-
-		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Order\:\:\$created_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Widgets/MonthlyRevenueChart.php
-
-		-
-			message: '#^Access to an undefined property VentureDrake\\LaravelCrm\\Models\\Order\:\:\$total\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Widgets/MonthlyRevenueChart.php
-
-		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
 			count: 1

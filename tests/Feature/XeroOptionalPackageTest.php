@@ -72,13 +72,14 @@ it('reads a binding that throws as not connected', function () {
     expect(XeroIntegration::connected())->toBeFalse();
 });
 
-it('shows the install command instead of Connect Xero when the package is missing', function () {
+it('says Xero is not available instead of offering Connect Xero when the package is missing', function () {
     XeroIntegration::$installedUsing = false;
 
     livewire(Integrations::class)
         ->assertOk()
-        ->assertSee(__('laravel-crm-filament::labels.integrations.xero_not_installed'))
-        ->assertSee(Integrations::XERO_INSTALL_COMMAND)
+        ->assertSee(ucfirst(__('laravel-crm::lang.xero_unavailable')))
+        // For whoever runs the server, so it is in the README.
+        ->assertDontSee('composer require')
         ->assertDontSee(__('laravel-crm-filament::labels.actions.connect_xero'));
 });
 
@@ -89,7 +90,7 @@ it('offers Connect Xero once the package is installed but not connected', functi
     livewire(Integrations::class)
         ->assertOk()
         ->assertSee(__('laravel-crm-filament::labels.actions.connect_xero'))
-        ->assertDontSee(Integrations::XERO_INSTALL_COMMAND);
+        ->assertDontSee(ucfirst(__('laravel-crm::lang.xero_unavailable')));
 });
 
 it('hides Connect Xero on a headless install where core never registered its routes', function () {

@@ -32,8 +32,9 @@ final class FormPayload
      * (ModelProducts::prepareForSave()). Invoices do not need this:
      * InvoiceService prices each line itself.
      *
-     * The unit price is never changed: one with a fraction (0.50 yen) is only
-     * rounded once it is multiplied.
+     * The unit price is sent as it is. Since core 2.8.0 the forms refuse one
+     * the currency cannot hold, so only a deal, or an order keeping its quote's
+     * price, has a fraction (0.50 yen), rounded once it is multiplied.
      */
     public static function document(array $data): Fluent
     {

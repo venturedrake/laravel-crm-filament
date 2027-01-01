@@ -126,13 +126,15 @@
                     <div data-kanban-column data-stage-id="{{ $stage->id }}" class="crm-kanban-list">
                         @foreach ($stageLeads as $lead)
                             <div data-lead-id="{{ $lead->external_id }}" wire:key="lead-{{ $lead->external_id }}" class="crm-kanban-card">
-                                <div class="crm-kanban-actions">
-                                    <button type="button"
-                                            wire:click.stop="convertToDeal('{{ $lead->external_id }}')"
-                                            wire:confirm="Convert this lead into a deal?"
-                                            class="crm-kanban-btn crm-kanban-btn-primary"
-                                            title="Convert to deal">Convert</button>
-                                </div>
+                                @if (\VentureDrake\LaravelCrmFilament\Resources\Leads\LeadResource::canConvert($lead))
+                                    <div class="crm-kanban-actions">
+                                        <button type="button"
+                                                wire:click.stop="convertToDeal('{{ $lead->external_id }}')"
+                                                wire:confirm="Convert this lead into a deal?"
+                                                class="crm-kanban-btn crm-kanban-btn-primary"
+                                                title="Convert to deal">Convert</button>
+                                    </div>
+                                @endif
                                 <a href="{{ \VentureDrake\LaravelCrmFilament\Resources\Leads\LeadResource::getUrl('edit', ['record' => $lead]) }}"
                                    class="crm-kanban-card-link">
                                     <div class="crm-kanban-card-id">{{ $lead->lead_id }}</div>

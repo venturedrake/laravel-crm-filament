@@ -11,6 +11,7 @@ use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Models\Quote;
 use VentureDrake\LaravelCrm\Services\PersonService;
 use VentureDrake\LaravelCrm\Services\QuoteService;
+use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
 use VentureDrake\LaravelCrmFilament\Concerns\RefreshesMoneyTotalsAfterSave;
 use VentureDrake\LaravelCrmFilament\Concerns\SurfacesServiceValidation;
 use VentureDrake\LaravelCrmFilament\Resources\Quotes\QuoteResource;
@@ -130,6 +131,8 @@ class EditQuote extends EditRecord
                 'comments' => $line->comments,
             ])
             ->all();
+
+        $data = LineItemsRepeater::withPricesInCurrency($data);
 
         return QuoteResource::loadCrmCustomFieldsInto($data, $quote);
     }

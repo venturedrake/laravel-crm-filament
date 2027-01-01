@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use VentureDrake\LaravelCrm\Models\Delivery;
@@ -11,7 +12,10 @@ use VentureDrake\LaravelCrm\Models\PurchaseOrder;
 use VentureDrake\LaravelCrm\Models\Quote;
 use VentureDrake\LaravelCrm\Support\PdfContactDetails;
 use VentureDrake\LaravelCrm\Support\PdfTemplateRegistry;
+use VentureDrake\LaravelCrmFilament\Resources\Invoices\Pages\ListInvoices;
 use VentureDrake\LaravelCrmFilament\Support\CrmPdf;
+
+use function Pest\Livewire\livewire;
 
 /**
  * The one thing PdfTemplateResolutionTest cannot tell you: whether the view it
@@ -218,6 +222,35 @@ it('prints the customer postcode on every doc type against every shipped templat
             ->toBeTrue("{$type} printed no {$contact} postcode with the '{$slug}' template");
     }
 })->with(['quote', 'invoice', 'order', 'purchaseorder'])->with(['person', 'organization']);
+
+it('prints what was paid and what is still due on a part-paid invoice, in every shipped template (core 2.8.0)', function () {
+    actingAsCrmAdmin();
+    $invoice = pdfRecordFor('invoice');
+    $invoice->total = 100;
+    $invoice->save();
+
+    $lines = fn (Invoice $invoice): array => array_map(function (string $slug) use ($invoice): array {
+        app('laravel-crm.settings')->set(PdfTemplateRegistry::settingKey('invoice'), $slug);
+        app('laravel-crm.settings')->forgetCache();
+        $html = view(CrmPdf::viewFor('invoice', $invoice), CrmPdf::viewData('invoice', $invoice))->render();
+
+        expect(file_get_contents(storage_path(CrmPdf::renderToDisk($invoice, 'invoice'))))->toStartWith('%PDF');
+
+        return [
+            $slug,
+            str_contains($html, ucfirst(__('laravel-crm::lang.amount_paid'))) && str_contains($html, '$40.00'),
+            str_contains($html, ucfirst(__('laravel-crm::lang.balance_due'))) && str_contains($html, '$60.00'),
+        ];
+    }, array_keys(PdfTemplateRegistry::all()));
+
+    expect($lines($invoice->fresh()))->each(fn ($line) => $line->toMatchArray([1 => false, 2 => false]));
+
+    livewire(ListInvoices::class)
+        ->callAction(TestAction::make('markPaid')->table($invoice->fresh()), data: ['amount' => 40, 'paid_at' => '2026-05-27'])
+        ->assertHasNoActionErrors();
+
+    expect($lines($invoice->fresh()))->toHaveCount(5)->each(fn ($line) => $line->toMatchArray([1 => true, 2 => true]));
+});
 
 it('prefers a doc-type override over the shared block, and treats a cleared override as unset', function () {
     $settings = app('laravel-crm.settings');

@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Fluent;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use VentureDrake\LaravelCrm\Models\Deal;
 use VentureDrake\LaravelCrm\Models\Lead;
 use VentureDrake\LaravelCrm\Models\LeadSource;
@@ -45,6 +46,7 @@ use VentureDrake\LaravelCrmFilament\RelationManagers\CrmLunchesRelationManager;
 use VentureDrake\LaravelCrmFilament\RelationManagers\CrmMeetingsRelationManager;
 use VentureDrake\LaravelCrmFilament\RelationManagers\CrmNotesRelationManager;
 use VentureDrake\LaravelCrmFilament\RelationManagers\CrmTasksRelationManager;
+use VentureDrake\LaravelCrmFilament\Resources\Deals\DealResource;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\Pages\CreateLead;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\Pages\EditLead;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\Pages\LeadKanban;
@@ -463,6 +465,30 @@ class LeadResource extends Resource
         return $stageId === null ? null : (int) $stageId;
     }
 
+    /**
+     * Whether the signed-in user may turn this lead into a deal: it is not
+     * converted yet, Deals is enabled, and they may both edit the lead and
+     * create a deal. Converting does both, and core 2.8.0 offers it on the
+     * same terms (#185).
+     */
+    public static function canConvert(?Lead $lead): bool
+    {
+        return $lead !== null
+            && ! $lead->isConverted()
+            && static::mayConvert($lead);
+    }
+
+    /**
+     * canConvert() without the lead's state, so that someone who may convert
+     * it is told it already was rather than refused.
+     */
+    protected static function mayConvert(Lead $lead): bool
+    {
+        return LaravelCrmPlugin::get()->isModuleEnabled('deals')
+            && static::canEdit($lead)
+            && DealResource::canCreate();
+    }
+
     public static function convertAction(): Action
     {
         return Action::make('convertToDeal')
@@ -470,8 +496,11 @@ class LeadResource extends Resource
             ->icon('heroicon-o-arrow-right-circle')
             ->color('success')
             ->requiresConfirmation()
-            ->visible(fn (?Lead $record): bool => $record !== null && ! $record->isConverted())
+            ->visible(fn (?Lead $record): bool => static::canConvert($record))
             ->action(function (Lead $record): void {
+                // Checked again as it runs: visible() decides what is drawn.
+                abort_unless(static::mayConvert($record), Response::HTTP_FORBIDDEN);
+
                 // The page may have been open since the lead was converted
                 // elsewhere; core 2.7.0 turns such a lead away with this message.
                 if ($record->fresh()?->isConverted()) {

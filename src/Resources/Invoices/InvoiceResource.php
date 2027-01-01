@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Schema as DbSchema;
 use Illuminate\Validation\ValidationException;
 use Ramsey\Uuid\Uuid;
+use VentureDrake\LaravelCrm\Http\Rules\CurrencyPrecision;
 use VentureDrake\LaravelCrm\Mail\SendInvoice;
 use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Models\InvoiceLine;
@@ -366,6 +367,9 @@ class InvoiceResource extends Resource
                     ->numeric()
                     ->required()
                     ->rule('gt:0')
+                    // A third decimal of a dinar cannot be stored. A fraction
+                    // of a yen is allowed: an older balance can have one.
+                    ->rules(fn (?Invoice $record): array => CurrencyPrecision::storedOnly($record?->getAttribute('currency')))
                     ->maxValue(fn (?Invoice $record): ?float => $record instanceof Invoice
                         ? static::payableCents($record) / 100
                         : null)
@@ -745,7 +749,7 @@ class InvoiceResource extends Resource
             ->modalHeading('Send invoice')
             ->modalSubmitActionLabel('Send')
             ->schema(fn (Invoice $record): array => [
-                DocumentMail::toField(fn (): ?string => $record->person?->getPrimaryEmail()?->address),
+                DocumentMail::toField(fn (): ?string => $record->person?->getPrimaryEmail()?->address, $record->getRelationValue('person')),
                 TextInput::make('subject')
                     ->required()
                     ->default(fn () => 'Invoice ' . $record->invoice_id),

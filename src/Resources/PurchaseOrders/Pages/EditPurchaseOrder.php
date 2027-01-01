@@ -10,6 +10,7 @@ use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Models\PurchaseOrder;
 use VentureDrake\LaravelCrm\Services\PersonService;
 use VentureDrake\LaravelCrm\Services\PurchaseOrderService;
+use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
 use VentureDrake\LaravelCrmFilament\Concerns\Forms\PurchaseOrderDeliverySection;
 use VentureDrake\LaravelCrmFilament\Concerns\RefreshesMoneyTotalsAfterSave;
 use VentureDrake\LaravelCrmFilament\Concerns\SurfacesServiceValidation;
@@ -95,6 +96,8 @@ class EditPurchaseOrder extends EditRecord
                 'comments' => $line->comments,
             ])
             ->all();
+
+        $data = LineItemsRepeater::withPricesInCurrency($data);
 
         return PurchaseOrderResource::loadCrmCustomFieldsInto($data, $this->getRecord());
     }

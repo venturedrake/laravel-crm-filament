@@ -7,6 +7,81 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+Support for `venturedrake/laravel-crm` 2.8.0. The panel has its own line items, dashboard widgets,
+conversions, SMS forms and role pages, so core's fixes there did not reach it. This release brings
+them over.
+
+### Upgrading
+
+- **Requires `venturedrake/laravel-crm` `~2.8.0`** (was `~2.7.9` at 1.5.8), which needs Livewire
+  `^3.8.12 | ^4.4.9`. **Back up your database first**, then update the packages and run the panel's
+  update command:
+
+  ```bash
+  composer update venturedrake/laravel-crm venturedrake/laravel-crm-filament livewire/livewire
+  php artisan laravelcrm:filament-update
+  ```
+
+  Core 2.8.0 adds two migrations, which the command runs; the panel adds none. Core 2.8.0 also fixes
+  several security problems. See core's
+  [2.8.0 upgrade notes](https://github.com/venturedrake/laravel-crm/blob/master/docs/upgrading.md#280).
+- **`laravelcrm:filament-update` no longer runs your app's own migrations.** It now runs only core's
+  and the panel's, as core's `laravelcrm:update` does. If your deploy script relied on it, add
+  `php artisan migrate --force`. `laravelcrm:filament-install` still runs every pending migration.
+- **Re-publish views you have published.** The panel's `leads/kanban.blade.php` changed: an older
+  copy still shows Convert to users who cannot use it (the server refuses them). Core changed 46 of
+  its views; its upgrade notes list them.
+- **Check older yen documents before you save them.** In a currency with no decimals, a quote, order,
+  invoice or purchase order line with a fractional unit price, such as ¥18.49, opens in the edit form
+  with the price rounded and the line and totals recalculated. Nothing stored changes until you save.
+  Other currencies are not affected.
+- **Teams are still not supported.** Core 2.8.0's shared team roles, `X-Team-ID` changes and host
+  team model setting apply only with `laravel-crm.teams` on, which the panel does not support.
+
+### Added
+
+- **Custom fields are copied from a quote to its order** (core #183), for each field that is attached
+  to both. A field left blank on the quote stays blank. A value the field no longer accepts, such as
+  a deleted option, is not copied and the field starts on its default. Nothing is copied when
+  `laravel-crm.orders.form` hides custom fields.
+- **SMS campaigns and templates warn about placeholders that cannot be filled in** (core #182), such
+  as `{email}`, which would be sent as written. The warning is on the forms, the preview, the Send
+  now and Schedule modals and the page of a draft or scheduled campaign. Creating a campaign with
+  one asks you to confirm.
+- **The Send modals list a contact's addresses** when there are several and none is primary, so you
+  can pick one.
+
+### Changed
+
+- **A unit price the currency cannot hold is refused** on quote, order, invoice and purchase order
+  lines (core #177, #179): a fraction of a yen, or a third decimal of a Kuwaiti dinar. Prices the
+  panel fills in from the product, a variation or a supplier are rounded instead. Three prices are
+  kept: one carried over unchanged from a quote to an order or an order to an invoice in the same
+  currency, one on an invoice that has a payment, and any price on a deal.
+- **A third decimal is also refused on product and variation prices and on invoice payments** in
+  currencies that have three. The CRM stores two, so it used to be rounded away without a message.
+- **Convert on a lead shows only to users who can edit the lead and create deals**, and only with the
+  Deals module on (core #185). The list, the record page and the board now agree, and the action
+  checks again when it runs.
+- **The Integrations page no longer shows a Composer command** when `dcblogdev/laravel-xero` is not
+  installed (core #189). It shows core's text instead, which is in English in every panel language,
+  because core has no Spanish or French translation. The command is in the README.
+
+### Fixed
+
+- **The dashboard added up amounts in different currencies** and labelled the sum with the CRM's own
+  (core #176). The stats now show one amount per currency, the CRM's first, and the revenue and
+  pipeline charts draw one series per currency.
+- **A contact's only email or phone was missing from the People list** if it was not marked primary
+  (core #187).
+- **The country of a new organization on the lead, deal and document forms** now starts on the
+  country from the CRM settings (core #186).
+- **A role name already in use gave a 500 error** when creating or renaming a role (core #178). The
+  form now says that the name is taken, and "Owner" cannot be given to another role.
+- **A role created in the panel was missing from the panel's own role list**, because it was not
+  marked as a CRM role. Roles that an earlier release created that way are not changed: set `crm_role` to 1 on
+  them in the `roles` table to list them.
+
 ## [1.5.8] - 2026-12-26
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.9. Core 2.7.9 is a bug-fix

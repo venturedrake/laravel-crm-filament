@@ -4,6 +4,7 @@ namespace VentureDrake\LaravelCrmFilament\Support;
 
 use VentureDrake\LaravelCrm\Models\Product;
 use VentureDrake\LaravelCrm\Models\ProductVariation;
+use VentureDrake\LaravelCrm\Support\Money;
 
 /**
  * The variation select on a line-item row, and the price it sets.
@@ -77,8 +78,12 @@ class LineItemVariation
      *
      * Null when the product does not exist, so a caller can leave the price
      * alone; 0.0 when it exists but has no price.
+     *
+     * $rounded gives an amount $currency can hold, which a quote, order,
+     * invoice or purchase order line must have since core 2.8.0: a product at
+     * 18.49 is 18 on a yen quote. Deals take the price as it is.
      */
-    public static function unitPrice(mixed $productId, mixed $variationId, ?string $currency): ?float
+    public static function unitPrice(mixed $productId, mixed $variationId, ?string $currency, bool $rounded = false): ?float
     {
         if (! is_numeric($productId) || ! $product = Product::withTrashed()->find((int) $productId)) {
             return null;
@@ -86,14 +91,23 @@ class LineItemVariation
 
         $cents = $product->unitPriceFor(self::resolve($product->id, $variationId), filled($currency) ? $currency : null);
 
-        return MoneyForm::centsToForm($cents) ?? 0.0;
+        return ($rounded ? self::inCurrency($cents, $currency) : MoneyForm::centsToForm($cents)) ?? 0.0;
+    }
+
+    /**
+     * Stored cents as the major units $currency can hold: 18.49 is 18 yen.
+     */
+    private static function inCurrency(?int $cents, ?string $currency): ?float
+    {
+        return MoneyForm::centsToForm(Money::toInteger(MoneyForm::centsToForm($cents), $currency));
     }
 
     /**
      * The supplier unit price, in major units, for a purchase-order line of
      * this product and variation: the product's cost_per_unit, else the unit
      * price a sale line would use (the variation's own in $currency, else
-     * the product's default), else $fallbackCents.
+     * the product's default), else $fallbackCents. Rounded to what $currency
+     * can hold, so the purchase order can be opened and saved again.
      *
      * The cost always comes from the product's default price: core only
      * writes unit_price to a variation's price row, so a variation row never
@@ -105,17 +119,17 @@ class LineItemVariation
         $productPrice = $product?->getDefaultPrice();
 
         if ($productPrice && $productPrice->cost_per_unit) {
-            return $productPrice->cost_per_unit / 100;
+            return self::inCurrency((int) $productPrice->cost_per_unit, $currency) ?? 0.0;
         }
 
         $price = ($product ? self::resolve($product->id, $variationId)?->priceFor(filled($currency) ? $currency : null) : null)
             ?? $productPrice;
 
         if ($price && $price->unit_price) {
-            return $price->unit_price / 100;
+            return self::inCurrency((int) $price->unit_price, $currency) ?? 0.0;
         }
 
-        return $fallbackCents !== null ? $fallbackCents / 100 : 0;
+        return self::inCurrency($fallbackCents, $currency) ?? 0.0;
     }
 
     public static function label(ProductVariation $variation): string

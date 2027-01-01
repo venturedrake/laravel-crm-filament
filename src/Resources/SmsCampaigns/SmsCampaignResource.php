@@ -27,6 +27,7 @@ use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\Pages\ListSmsCampaign
 use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\Pages\ViewSmsCampaign;
 use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\RelationManagers\ClicksRelationManager;
 use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\RelationManagers\RecipientsRelationManager;
+use VentureDrake\LaravelCrmFilament\Support\SmsPlaceholders;
 
 class SmsCampaignResource extends Resource
 {
@@ -88,6 +89,7 @@ class SmsCampaignResource extends Resource
                         ->label('Available placeholders')
                         ->columnSpan(['default' => 1, 'lg' => 1])
                         ->content(new HtmlString(static::placeholdersPanelHtml())),
+                    SmsPlaceholders::notice(),
                 ]),
             Section::make('Send')
                 ->heading('Send')
@@ -137,6 +139,13 @@ class SmsCampaignResource extends Resource
                     TextEntry::make('from')
                         ->label(__('laravel-crm-filament::labels.campaign.from')),
                     TextEntry::make('body')
+                        ->columnSpanFull(),
+                    TextEntry::make('unsupported_placeholders')
+                        ->hiddenLabel()
+                        ->state(fn (SmsCampaign $record): ?string => SmsPlaceholders::campaignWarning($record))
+                        ->icon('heroicon-o-exclamation-triangle')
+                        ->color('warning')
+                        ->visible(fn (SmsCampaign $record): bool => SmsPlaceholders::campaignWarning($record) !== null)
                         ->columnSpanFull(),
                     TextEntry::make('status')
                         ->label(__('laravel-crm-filament::labels.fields.status'))

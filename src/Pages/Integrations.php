@@ -15,7 +15,6 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontFamily;
 use Illuminate\Support\Facades\Route;
 use VentureDrake\LaravelCrm\Support\Modules;
 use VentureDrake\LaravelCrmFilament\Concerns\AuthorizesCrmSettingsPage;
@@ -101,12 +100,6 @@ class Integrations extends Page implements HasForms
         'xero_purchase_orders',
     ];
 
-    /**
-     * ^1.1.3 rather than a bare require: core 2.4.2–2.4.4 still pin the
-     * package to exactly 1.1.3, and this constraint satisfies that pin too.
-     */
-    public const XERO_INSTALL_COMMAND = 'composer require dcblogdev/laravel-xero:^1.1.3';
-
     public function mount(): void
     {
         $settings = app('laravel-crm.settings');
@@ -187,7 +180,9 @@ class Integrations extends Page implements HasForms
                     ->visible($installed && ! $connected),
                 // Core 2.4.5+ no longer installs dcblogdev/laravel-xero. Its
                 // connect route then bounces to core's own settings screen, so
-                // say what is missing here rather than offer a dead button.
+                // say so here rather than offer a dead button. In core 2.8.0's
+                // words: whoever reads this may not run the server, so the
+                // Composer command is in the README instead.
                 Section::make('XeroNotInstalled')->heading(__('laravel-crm-filament::labels.sections.xero'))
                     ->description(__('laravel-crm-filament::labels.integrations.xero_description'))
                     ->icon('heroicon-o-exclamation-triangle')
@@ -195,12 +190,7 @@ class Integrations extends Page implements HasForms
                     ->schema([
                         TextEntry::make('xeroNotInstalled')
                             ->hiddenLabel()
-                            ->state(__('laravel-crm-filament::labels.integrations.xero_not_installed')),
-                        TextEntry::make('xeroInstallCommand')
-                            ->hiddenLabel()
-                            ->state(self::XERO_INSTALL_COMMAND)
-                            ->fontFamily(FontFamily::Mono)
-                            ->copyable(),
+                            ->state(ucfirst(__('laravel-crm::lang.xero_unavailable'))),
                     ])
                     ->visible(! $installed),
             ]);

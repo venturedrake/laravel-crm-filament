@@ -161,6 +161,16 @@ class LeadDealContactSection
             ]);
     }
 
+    /**
+     * The country a new organization's address starts on: the CRM country
+     * setting, as on core 2.8.0's forms (#186). OrganizationService does not
+     * save an address that has nothing but a country.
+     */
+    public static function defaultCountry(): string
+    {
+        return (string) app('laravel-crm.settings')->get('country', 'United States');
+    }
+
     public static function organizationColumn(): Section
     {
         return Section::make(__('laravel-crm-filament::labels.fields.organization'))
@@ -199,6 +209,7 @@ class LeadDealContactSection
                                 ->maxLength(20),
                             Forms\Components\TextInput::make('country')
                                 ->label(__('laravel-crm-filament::labels.contact.country'))
+                                ->default(fn (): string => static::defaultCountry())
                                 ->maxLength(100),
                         ]),
                     ])

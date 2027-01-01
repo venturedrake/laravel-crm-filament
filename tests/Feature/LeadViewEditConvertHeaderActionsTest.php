@@ -10,6 +10,11 @@ use VentureDrake\LaravelCrm\Models\Lead;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\Pages\EditLead;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\Pages\ViewLead;
 
+// Converting needs permission to edit the lead and create deals (core 2.8.0).
+beforeEach(function () {
+    actingAsCrmAdmin();
+});
+
 function invokeLeadPageHeaderActions(string $page): array
 {
     $instance = (new ReflectionClass($page))->newInstanceWithoutConstructor();

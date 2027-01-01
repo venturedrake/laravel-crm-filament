@@ -164,7 +164,7 @@ it('source contains the bug-fix invariants for US-004', function () {
     // Prices through LineItemVariation::unitPrice(), i.e. core 2.5.0's
     // Product::unitPriceFor(), which reads the unit_price column of
     // getDefaultPrice() for a line with no variation (NOT $price->price).
-    expect($src)->toContain('LineItemVariation::unitPrice($state, null, self::documentCurrency($get))');
+    expect($src)->toContain('LineItemVariation::unitPrice($state, null, self::documentCurrency($get), rounded: $withTotals)');
     expect($src)->not->toContain('$price->price /');
 
     // Closure signature picks up $get so it can drive recalc helpers.

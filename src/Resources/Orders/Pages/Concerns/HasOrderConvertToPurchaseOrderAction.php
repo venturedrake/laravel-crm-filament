@@ -294,8 +294,8 @@ trait HasOrderConvertToPurchaseOrderAction
             'order_product_id' => $orderProduct->id,
             'quantity' => $orderProduct->quantity,
             'unit_price' => $unitPrice,
-            // Only the amount is rounded to the currency, not the unit price
-            // it is worked out from: 1000 x 0.50 yen is 500, not 1000.
+            // From the unit price already rounded to the currency, as core
+            // 2.8.0 prices the line: 1000 x 0.50 yen is 1000 x 1.
             'amount' => (float) MoneyForm::centsToForm(LineAmount::amountCents(Money::toInteger($unitPrice) ?? 0, $orderProduct->quantity, $currency)),
             'comments' => $orderProduct->comments,
         ];

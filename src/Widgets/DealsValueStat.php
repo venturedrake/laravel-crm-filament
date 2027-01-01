@@ -9,7 +9,7 @@ use VentureDrake\LaravelCrm\Models\Order;
 use VentureDrake\LaravelCrm\Models\Quote;
 use VentureDrake\LaravelCrm\Support\Modules;
 use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
-use VentureDrake\LaravelCrmFilament\Support\MoneyForm;
+use VentureDrake\LaravelCrmFilament\Support\CurrencyTotals;
 
 class DealsValueStat extends StatsOverviewWidget
 {
@@ -37,27 +37,31 @@ class DealsValueStat extends StatsOverviewWidget
         $windowEnd = now();
 
         if ($this->moduleEnabled('invoices')) {
-            $outstandingCents = (int) Invoice::query()
-                ->whereNull('fully_paid_at')
-                ->sum('amount_due');
+            // Only what is still owed: an overpaid invoice does not take its
+            // credit off what the others owe.
+            $outstanding = CurrencyTotals::sum(
+                Invoice::query()->whereNull('fully_paid_at')->where('amount_due', '>', 0),
+                'amount_due',
+            );
             $unpaidCount = Invoice::query()->whereNull('fully_paid_at')->count();
 
             $stats[] = Stat::make(
                 __('laravel-crm-filament::labels.dashboard.outstanding_invoices'),
-                $this->formatMoney($outstandingCents),
+                CurrencyTotals::display($outstanding),
             )->description(__('laravel-crm-filament::labels.dashboard.unpaid_count', ['count' => $unpaidCount]))
                 ->color('warning');
 
-            $paidCents = (int) Invoice::query()
-                ->whereBetween('fully_paid_at', [$windowStart, $windowEnd])
-                ->sum('total');
+            $paid = CurrencyTotals::sum(
+                Invoice::query()->whereBetween('fully_paid_at', [$windowStart, $windowEnd]),
+                'total',
+            );
             $paidCount = Invoice::query()
                 ->whereBetween('fully_paid_at', [$windowStart, $windowEnd])
                 ->count();
 
             $stats[] = Stat::make(
                 __('laravel-crm-filament::labels.dashboard.invoices_paid'),
-                $this->formatMoney($paidCents),
+                CurrencyTotals::display($paid),
             )->description(__('laravel-crm-filament::labels.dashboard.paid_count', ['count' => $paidCount]))
                 ->color('success');
         }
@@ -94,12 +98,5 @@ class DealsValueStat extends StatsOverviewWidget
         } catch (\Throwable $e) {
             return Modules::enabled($module);
         }
-    }
-
-    protected function formatMoney(int $cents): string
-    {
-        // display() owns the number_format fallback for when the money helper
-        // cannot resolve the currency, so there is no guard needed here.
-        return (string) MoneyForm::display($cents, config('laravel-crm.default_currency', 'USD'));
     }
 }

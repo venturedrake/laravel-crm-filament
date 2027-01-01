@@ -12,6 +12,7 @@ use VentureDrake\LaravelCrm\Services\SmsCampaignService;
 use VentureDrake\LaravelCrm\Sms\SmsCampaignMessage;
 use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\Pages\Concerns\HasSmsCampaignSendNowAction;
 use VentureDrake\LaravelCrmFilament\Resources\SmsCampaigns\SmsCampaignResource;
+use VentureDrake\LaravelCrmFilament\Support\SmsPlaceholders;
 use VentureDrake\LaravelCrmFilament\Widgets\SmsCampaignSendsOverTimeChart;
 use VentureDrake\LaravelCrmFilament\Widgets\SmsCampaignStatsWidget;
 use VentureDrake\LaravelCrmFilament\Widgets\SmsCampaignTopUrlsWidget;
@@ -38,6 +39,7 @@ class ViewSmsCampaign extends ViewRecord
                     $segments = SmsCampaignMessage::segmentCount($record->body ?? '');
 
                     return new HtmlString(
+                        SmsPlaceholders::html(SmsPlaceholders::campaignWarning($record)) .
                         '<div class="text-sm text-gray-500 mb-2">' . $segments . ' SMS segment(s)</div>' .
                         '<pre class="text-sm whitespace-pre-wrap font-sans">' . e($rendered) . '</pre>'
                     );
@@ -53,6 +55,7 @@ class ViewSmsCampaign extends ViewRecord
                         ->label(__('laravel-crm-filament::labels.campaign.send_at'))
                         ->required(),
                 ])
+                ->modalDescription(fn (SmsCampaign $record): ?string => SmsPlaceholders::campaignWarning($record))
                 ->action(function (array $data, SmsCampaign $record): void {
                     app(SmsCampaignService::class)->schedule($record, $data['scheduled_at']);
                     Notification::make()->title('Campaign scheduled')->success()->send();

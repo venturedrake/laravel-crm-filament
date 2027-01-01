@@ -8,7 +8,7 @@ use VentureDrake\LaravelCrm\Models\Deal;
 use VentureDrake\LaravelCrm\Models\Lead;
 use VentureDrake\LaravelCrm\Support\Modules;
 use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
-use VentureDrake\LaravelCrmFilament\Support\MoneyForm;
+use VentureDrake\LaravelCrmFilament\Support\CurrencyTotals;
 
 class CrmStatsOverview extends StatsOverviewWidget
 {
@@ -55,14 +55,12 @@ class CrmStatsOverview extends StatsOverviewWidget
         }
 
         if ($this->moduleEnabled('deals')) {
-            $pipelineValueCents = (int) Deal::query()
-                ->whereNull('closed_at')
-                ->sum('amount');
+            $pipelineValue = CurrencyTotals::sum(Deal::query()->whereNull('closed_at'), 'amount');
             $openDealsCount = Deal::query()->whereNull('closed_at')->count();
 
             $stats[] = Stat::make(
                 __('laravel-crm-filament::labels.dashboard.pipeline_value'),
-                $this->formatMoney($pipelineValueCents),
+                CurrencyTotals::display($pipelineValue),
             )->description(__('laravel-crm-filament::labels.dashboard.open_deals_count', ['count' => $openDealsCount]))
                 ->color('warning');
 
@@ -71,15 +69,17 @@ class CrmStatsOverview extends StatsOverviewWidget
                 ->whereBetween('closed_at', [$windowStart, $windowEnd])
                 ->count();
 
-            $wonValueCents = (int) Deal::query()
-                ->where('closed_status', 'won')
-                ->whereBetween('closed_at', [$windowStart, $windowEnd])
-                ->sum('amount');
+            $wonValue = CurrencyTotals::sum(
+                Deal::query()
+                    ->where('closed_status', 'won')
+                    ->whereBetween('closed_at', [$windowStart, $windowEnd]),
+                'amount',
+            );
 
             $stats[] = Stat::make(
                 __('laravel-crm-filament::labels.dashboard.deals_won'),
                 (string) $wonCount,
-            )->description($this->formatMoney($wonValueCents))
+            )->description(CurrencyTotals::display($wonValue))
                 ->color('success');
         }
 
@@ -93,12 +93,5 @@ class CrmStatsOverview extends StatsOverviewWidget
         } catch (\Throwable $e) {
             return Modules::enabled($module);
         }
-    }
-
-    protected function formatMoney(int $cents): string
-    {
-        // display() owns the number_format fallback for when the money helper
-        // cannot resolve the currency, so there is no guard needed here.
-        return (string) MoneyForm::display($cents, config('laravel-crm.default_currency', 'USD'));
     }
 }

@@ -5,9 +5,11 @@ namespace VentureDrake\LaravelCrmFilament\Widgets;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Database\Eloquent\Builder;
 use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Models\Order;
 use VentureDrake\LaravelCrmFilament\Concerns\HasChartRangeFilter;
+use VentureDrake\LaravelCrmFilament\Support\CurrencyTotals;
 
 class MonthlyRevenueChart extends ChartWidget
 {
@@ -33,74 +35,79 @@ class MonthlyRevenueChart extends ChartWidget
     {
         [$start, $end, $bucket, $format] = $this->chartRange();
 
-        $buckets = [];
+        $labels = [];
         $cursor = $start->copy();
 
         while ($cursor->lte($end)) {
-            $buckets[$cursor->copy()->getTimestamp()] = [
-                'label' => $cursor->format($format),
-                'invoices' => 0,
-                'orders' => 0,
-            ];
+            $labels[$cursor->copy()->getTimestamp()] = $cursor->format($format);
             $cursor = $this->advanceCursor($cursor, $bucket);
         }
 
-        $paidInvoices = Invoice::query()
-            ->whereNotNull('fully_paid_at')
-            ->whereBetween('fully_paid_at', [$start, $end])
-            ->get(['fully_paid_at', 'total']);
+        $empty = array_fill_keys(array_keys($labels), 0);
 
-        foreach ($paidInvoices as $invoice) {
-            $key = $this->bucketKey(Carbon::parse($invoice->fully_paid_at), $start, $bucket);
+        $invoices = $this->seriesByCurrency(Invoice::query()->whereNotNull('fully_paid_at'), 'fully_paid_at', $empty, $start, $end, $bucket);
+        $orders = $this->seriesByCurrency(Order::query(), 'created_at', $empty, $start, $end, $bucket);
 
-            if ($key !== null && isset($buckets[$key])) {
-                $buckets[$key]['invoices'] += ((int) $invoice->total) / 100;
+        $currencies = array_keys(CurrencyTotals::sort($invoices + $orders));
+        $showCurrency = CurrencyTotals::hasOther($currencies);
+
+        // Colour tells invoices from orders, so a dash pattern tells the
+        // currencies apart, as in core 2.8.0. It is the same one for both.
+        $dashes = [[], [6, 4], [2, 3], [12, 4, 2, 4], [12, 6]];
+
+        $datasets = [];
+
+        foreach ([
+            [__('laravel-crm-filament::labels.dashboard.paid_invoices'), $invoices, '#05b3a9', 'rgba(5,179,169,0.2)'],
+            [__('laravel-crm-filament::labels.dashboard.orders'), $orders, '#6505B3', 'rgba(101,5,179,0.2)'],
+        ] as [$label, $series, $color, $background]) {
+            foreach ($series as $currency => $values) {
+                $dash = $dashes[array_search($currency, $currencies, true) % count($dashes)];
+
+                $datasets[] = [
+                    'label' => $label . ($showCurrency ? ' (' . $currency . ')' : ''),
+                    'data' => CurrencyTotals::chartAmounts($values),
+                    'borderColor' => $color,
+                    'backgroundColor' => $background,
+                    'fill' => false,
+                    'tension' => 0.3,
+                    ...($dash === [] ? [] : ['borderDash' => $dash]),
+                ];
             }
-        }
-
-        $orders = Order::query()
-            ->whereBetween('created_at', [$start, $end])
-            ->get(['created_at', 'total']);
-
-        foreach ($orders as $order) {
-            $key = $this->bucketKey(Carbon::parse($order->created_at), $start, $bucket);
-
-            if ($key !== null && isset($buckets[$key])) {
-                $buckets[$key]['orders'] += ((int) $order->total) / 100;
-            }
-        }
-
-        $labels = [];
-        $invoiceSeries = [];
-        $orderSeries = [];
-
-        foreach ($buckets as $b) {
-            $labels[] = $b['label'];
-            $invoiceSeries[] = round($b['invoices'], 2);
-            $orderSeries[] = round($b['orders'], 2);
         }
 
         return [
-            'datasets' => [
-                [
-                    'label' => __('laravel-crm-filament::labels.dashboard.paid_invoices'),
-                    'data' => $invoiceSeries,
-                    'borderColor' => '#05b3a9',
-                    'backgroundColor' => 'rgba(5,179,169,0.2)',
-                    'fill' => false,
-                    'tension' => 0.3,
-                ],
-                [
-                    'label' => __('laravel-crm-filament::labels.dashboard.orders'),
-                    'data' => $orderSeries,
-                    'borderColor' => '#6505B3',
-                    'backgroundColor' => 'rgba(101,5,179,0.2)',
-                    'fill' => false,
-                    'tension' => 0.3,
-                ],
-            ],
-            'labels' => $labels,
+            'datasets' => $datasets,
+            'labels' => array_values($labels),
         ];
+    }
+
+    /**
+     * The `total` of the records dated in the chart's range, summed per bucket
+     * as one series per currency.
+     *
+     * @param  array<int, int>  $empty  zero per bucket timestamp
+     * @return array<string, array<int, int>>
+     */
+    protected function seriesByCurrency(Builder $query, string $dateColumn, array $empty, CarbonInterface $start, CarbonInterface $end, string $bucket): array
+    {
+        $records = $query->whereBetween($dateColumn, [$start, $end])
+            ->toBase()
+            ->get([$dateColumn, 'total', 'currency']);
+
+        $series = [];
+
+        foreach ($records as $record) {
+            $key = $this->bucketKey(Carbon::parse($record->{$dateColumn}), $start, $bucket);
+
+            if ($key !== null && isset($empty[$key])) {
+                $currency = CurrencyTotals::code($record->currency);
+                $series[$currency] ??= $empty;
+                $series[$currency][$key] += (int) $record->total;
+            }
+        }
+
+        return CurrencyTotals::series($series, $empty);
     }
 
     protected function allTimeStart(CarbonInterface $now): CarbonInterface

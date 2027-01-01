@@ -11,6 +11,9 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use VentureDrake\LaravelCrm\Models\Field;
 use VentureDrake\LaravelCrm\Models\FieldModel;
 use VentureDrake\LaravelCrm\Models\FieldValue;
@@ -24,18 +27,14 @@ use VentureDrake\LaravelCrm\Models\FieldValue;
  *   record's polymorphic FieldValue rows.
  * - `saveCrmCustomFields($data, $record)` upserts FieldValue rows after the parent
  *   create/update has run, mirroring HasCustomFormFields::saveCustomFields().
+ * - `copyCrmCustomFields($source, $target)` gives a converted record the values
+ *   of the one it was made from.
  */
 trait HasCrmCustomFields
 {
     public static function crmCustomFieldsSection(string $modelClass): ?Section
     {
-        $fields = FieldModel::query()
-            ->where('model', $modelClass)
-            ->with(['field.fieldOptions'])
-            ->get()
-            ->pluck('field')
-            ->filter()
-            ->values();
+        $fields = static::crmCustomFieldsFor($modelClass);
 
         if ($fields->isEmpty()) {
             return null;
@@ -49,6 +48,22 @@ trait HasCrmCustomFields
             ->schema($components)
             ->collapsible()
             ->columnSpanFull();
+    }
+
+    /**
+     * The fields attached to a model, with their options.
+     *
+     * @return Collection<int, Field>
+     */
+    protected static function crmCustomFieldsFor(string $modelClass): Collection
+    {
+        return FieldModel::query()
+            ->where('model', $modelClass)
+            ->with(['field.fieldOptions'])
+            ->get()
+            ->pluck('field')
+            ->filter()
+            ->values();
     }
 
     protected static function buildCrmFieldComponent(Field $field): Component
@@ -165,6 +180,79 @@ trait HasCrmCustomFields
                 ['value' => $value],
             );
         }
+    }
+
+    /**
+     * Give a record made from another one the custom field values it would have
+     * started with on its form. Ported from core 2.8.0's
+     * HasCustomFormFields::prefillCustomFieldsFrom().
+     *
+     * A field attached to both models is copied, and one left blank stays
+     * blank. A value the field no longer accepts (a deleted option, or text in
+     * what is now a date) is not: the field keeps its default, as does one that
+     * only the new record has.
+     */
+    public static function copyCrmCustomFields(Model $source, Model $target): void
+    {
+        $stored = method_exists($source, 'fields')
+            ? $source->fields()->get()->keyBy('field_id')
+            : collect();
+
+        $values = [];
+
+        foreach (static::crmCustomFieldsFor($target::class) as $field) {
+            $values[$field->id] = static::crmCustomFieldDefault($field);
+
+            if ($stored->has($field->id)) {
+                [$accepted, $value] = static::acceptedCrmCustomFieldValue($field, $stored->get($field->id)->value);
+
+                if ($accepted) {
+                    $values[$field->id] = $value;
+                }
+            }
+        }
+
+        static::saveCrmCustomFields(['custom_fields' => $values], $target);
+    }
+
+    /**
+     * Whether the field accepts a stored value as it is now, and the value as
+     * form state.
+     *
+     * @return array{bool, mixed}
+     */
+    protected static function acceptedCrmCustomFieldValue(Field $field, mixed $value): array
+    {
+        $type = $field->getAttribute('type');
+        $multiple = in_array($type, ['checkbox_multiple', 'select_multiple'], true);
+
+        if ($value === null || $value === '') {
+            return [true, $multiple ? [] : ($type === 'checkbox' ? false : null)];
+        }
+
+        $isOption = fn (mixed $id): bool => $field->getRelationValue('fieldOptions')->contains('id', $id);
+
+        if ($multiple) {
+            $decoded = json_decode((string) $value, true);
+
+            // Only the deleted options are dropped from a selection.
+            return is_array($decoded)
+                ? [true, array_values(array_filter(array_map(fn ($item) => static::crmCustomFieldOptionId($field, $item), $decoded), $isOption))]
+                : [false, null];
+        }
+
+        if (in_array($type, ['select', 'radio'], true)) {
+            $id = static::crmCustomFieldOptionId($field, $value);
+
+            return [$isOption($id), $id];
+        }
+
+        return match ($type) {
+            'checkbox' => [in_array((string) $value, ['0', '1'], true), (bool) $value],
+            'date' => [Validator::make(['value' => $value], ['value' => 'date'])->passes(), $value],
+            'textarea' => [true, $value],
+            default => [mb_strlen((string) $value) <= 255, $value],
+        };
     }
 
     /**

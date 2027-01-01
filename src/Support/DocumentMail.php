@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Exception\ExceptionInterface as MimeExceptionInterface;
 use VentureDrake\LaravelCrm\Http\Rules\EmailAddressList;
+use VentureDrake\LaravelCrm\Models\Person;
 
 /**
  * The parts the quote, invoice and purchase-order Send modals share, as core
@@ -28,16 +29,34 @@ use VentureDrake\LaravelCrm\Http\Rules\EmailAddressList;
 class DocumentMail
 {
     /**
+     * When the contact has several addresses and none is primary there is
+     * nothing to start the field on, so the hint lists them (core 2.8.0).
+     *
      * @param  \Closure(): ?string  $default
      */
-    public static function toField(\Closure $default): TextInput
+    public static function toField(\Closure $default, ?Person $person = null): TextInput
     {
         return TextInput::make('to')
             ->label(__('laravel-crm-filament::labels.campaign.to'))
-            ->helperText(__('laravel-crm-filament::labels.send.to_hint'))
+            ->helperText(fn (): string => static::toHint($person))
             ->required()
             ->rule(new EmailAddressList)
             ->default($default);
+    }
+
+    protected static function toHint(?Person $person): string
+    {
+        $hint = __('laravel-crm-filament::labels.send.to_hint');
+
+        if ($person === null || $person->getPrimaryEmail()) {
+            return $hint;
+        }
+
+        $addresses = $person->getRelationValue('emails')->pluck('address')->filter()->unique();
+
+        return $addresses->isEmpty()
+            ? $hint
+            : ucfirst(__('laravel-crm::lang.no_primary_email_choose')) . ' ' . $addresses->implode(', ') . '. ' . $hint;
     }
 
     /**

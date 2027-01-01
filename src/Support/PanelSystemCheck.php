@@ -359,7 +359,7 @@ class PanelSystemCheck
      * @param  Migrator  $migrator
      * @return array<string, string>
      */
-    protected function panelMigrationFiles($migrator): array
+    public function panelMigrationFiles($migrator): array
     {
         $files = $migrator->getMigrationFiles([$this->packageMigrationPath()]);
 

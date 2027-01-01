@@ -61,11 +61,19 @@ trait HasQuoteConvertToOrderAction
                         app(QuoteStateService::class)->accept($record);
                     }
 
-                    return $orderService->create(
+                    $order = $orderService->create(
                         FormPayload::document($payload),
                         $record->person,
                         $record->organization,
                     );
+
+                    // As core 2.8.0's order form, which starts on the quote's
+                    // values - and has none when the config hides the section.
+                    if (OrderResource::orderForm()->shows('custom_fields')) {
+                        OrderResource::copyCrmCustomFields($record, $order);
+                    }
+
+                    return $order;
                 });
 
                 $record->unsetRelation('orders');

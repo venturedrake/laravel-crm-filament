@@ -10,6 +10,7 @@ use VentureDrake\LaravelCrm\Models\Organization;
 use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Services\OrderService;
 use VentureDrake\LaravelCrm\Services\PersonService;
+use VentureDrake\LaravelCrmFilament\Concerns\Forms\LineItemsRepeater;
 use VentureDrake\LaravelCrmFilament\Concerns\Forms\OrderAddressTabs;
 use VentureDrake\LaravelCrmFilament\Concerns\RefreshesMoneyTotalsAfterSave;
 use VentureDrake\LaravelCrmFilament\Concerns\SurfacesServiceValidation;
@@ -84,6 +85,8 @@ class EditOrder extends EditRecord
                 'comments' => $line->comments,
             ])
             ->all();
+
+        $data = LineItemsRepeater::withPricesInCurrency($data);
 
         $data = array_merge($data, OrderAddressTabs::toFormData($order->addresses));
 

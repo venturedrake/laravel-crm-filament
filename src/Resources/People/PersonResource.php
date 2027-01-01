@@ -151,11 +151,11 @@ class PersonResource extends Resource
 
                 Tables\Columns\TextColumn::make('email')
                     ->label(__('laravel-crm-filament::labels.fields.email'))
-                    ->state(fn ($record) => static::primaryContactDetail($record, 'emails')?->address),
+                    ->state(fn ($record) => static::primaryContactDetail($record, 'emails', 'address')?->address),
 
                 Tables\Columns\TextColumn::make('phone')
                     ->label(__('laravel-crm-filament::labels.fields.phone'))
-                    ->state(fn ($record) => static::primaryContactDetail($record, 'phones')?->number),
+                    ->state(fn ($record) => static::primaryContactDetail($record, 'phones', 'number')?->number),
 
                 Tables\Columns\TextColumn::make('open_deals_count')
                     ->label(__('laravel-crm-filament::labels.fields.open_deals'))
@@ -244,20 +244,22 @@ class PersonResource extends Resource
     }
 
     /**
-     * The row flagged primary in a contact-detail relation (emails, phones),
-     * off the collection the list query eager loaded when there is one.
+     * The primary row in a contact-detail relation (emails, phones): the one
+     * flagged so, or the only one there is, as core 2.8.0's
+     * HasPrimaryContactDetails (#187). With several and no flag there is none.
+     * A row whose $value is blank never counts: clearing a detail on core's
+     * edit form leaves an empty row behind.
+     *
+     * Worked out from the collection the list query eager loads, so the
+     * columns add no query per row.
      */
-    protected static function primaryContactDetail(?Model $record, string $relation): ?Model
+    protected static function primaryContactDetail(?Model $record, string $relation, string $value): ?Model
     {
-        if ($record === null) {
-            return null;
-        }
+        $rows = $record?->getRelationValue($relation)
+            ?->filter(fn (Model $row): bool => filled($row->getAttribute($value)));
 
-        if ($record->relationLoaded($relation)) {
-            return $record->getRelation($relation)->firstWhere('primary', true);
-        }
-
-        return $record->{$relation}()->where('primary', 1)->first();
+        return $rows?->firstWhere('primary', true)
+            ?? ($rows?->count() === 1 ? $rows->first() : null);
     }
 
     public static function infolist(Schema $schema): Schema

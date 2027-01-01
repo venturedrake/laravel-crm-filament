@@ -11,6 +11,8 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Spatie\Permission\PermissionRegistrar;
 use VentureDrake\LaravelCrm\Models\Permission;
 use VentureDrake\LaravelCrm\Models\Role;
 use VentureDrake\LaravelCrmFilament\Resources\Roles\Pages\CreateRole;
@@ -127,6 +129,34 @@ class RoleResource extends Resource
     public static function canDelete(Model $record): bool
     {
         return ! in_array($record->name, ['Owner', 'Admin'], true);
+    }
+
+    /**
+     * Whether a role may not be renamed to $name, by the rule core 2.8.0's
+     * RoleService has: another role on its guard has the name, in any case, or
+     * it is Owner, which is always reserved. The host application's own roles
+     * count too, as they share the table.
+     */
+    public static function isNameTaken(string $name, Role $role): bool
+    {
+        $name = trim($name);
+
+        if (Str::lower($name) === 'owner') {
+            return true;
+        }
+
+        $registrar = app(PermissionRegistrar::class);
+
+        $others = Role::query()
+            ->whereKeyNot($role->getKey())
+            ->where('guard_name', $role->getAttribute('guard_name'))
+            ->when($registrar->teams, fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->whereNull($registrar->teamsKey)
+                ->orWhere($registrar->teamsKey, $role->getAttribute($registrar->teamsKey))));
+
+        // The database is asked as well, as MySQL ignores accents too.
+        return $others->clone()->where('name', $name)->exists()
+            || $others->pluck('name')->contains(fn (string $taken): bool => Str::lower(trim($taken)) === Str::lower($name));
     }
 
     public static function backToIndexAction(): Actions\Action

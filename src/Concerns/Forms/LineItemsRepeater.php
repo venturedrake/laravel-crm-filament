@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
+use VentureDrake\LaravelCrm\Http\Rules\CurrencyPrecision;
 use VentureDrake\LaravelCrm\Models\Invoice;
 use VentureDrake\LaravelCrm\Models\InvoiceLine;
 use VentureDrake\LaravelCrm\Models\OrderProduct;
@@ -94,6 +95,12 @@ class LineItemsRepeater
             Forms\Components\TextInput::make($priceField)
                 ->label(__('laravel-crm-filament::labels.money.unit_price'))
                 ->numeric()
+                // Core 2.8.0 refuses a unit price the document's currency
+                // cannot hold: 18.49 yen, 3.456 dinar. Not on deals.
+                ->rules(
+                    fn ($get): array => [new CurrencyPrecision(self::documentCurrency($get))],
+                    condition: $priceField === 'unit_price',
+                )
                 ->live()
                 ->extraInputAttributes(fn (Forms\Components\TextInput $component): array => self::keepTypedPrice($component->getStatePath()))
                 ->afterStateUpdated(function ($state, $get, $set) use ($priceField, $withTotals) {
@@ -181,7 +188,7 @@ class LineItemsRepeater
                         // a price that arrived in this same request.
                         $set('product_variation_id', null);
 
-                        $price = LineItemVariation::unitPrice($state, null, self::documentCurrency($get));
+                        $price = LineItemVariation::unitPrice($state, null, self::documentCurrency($get), rounded: $withTotals);
                         if ($price !== null && ! self::priceSubmittedWithThisUpdate($component, $get, $priceField)) {
                             $set($priceField, $price);
                         }
@@ -207,7 +214,7 @@ class LineItemsRepeater
                         // Falls back to the product price when the variation
                         // has none in the document currency. A price the user
                         // typed in the same request wins.
-                        $price = LineItemVariation::unitPrice($productId, $variation?->getKey(), self::documentCurrency($get));
+                        $price = LineItemVariation::unitPrice($productId, $variation?->getKey(), self::documentCurrency($get), rounded: $withTotals);
                         if ($price !== null && ! self::priceSubmittedWithThisUpdate($component, $get, $priceField)) {
                             $set($priceField, $price);
                         }
@@ -310,7 +317,8 @@ class LineItemsRepeater
                 ->maxLength(100),
             Forms\Components\TextInput::make('unit_price')
                 ->label(__('laravel-crm-filament::labels.money.unit_price'))
-                ->numeric(),
+                ->numeric()
+                ->rules(fn ($get): array => CurrencyPrecision::storedOnly($get('currency') ?: self::defaultCurrency())),
             Forms\Components\TextInput::make('currency')
                 ->maxLength(3)
                 ->default(fn () => self::defaultCurrency()),
@@ -419,9 +427,10 @@ class LineItemsRepeater
     /**
      * A row's amount and tax in cents, priced from its unit price and quantity.
      *
-     * The amount is rounded to the currency, not the unit price: 1000 x 0.50
-     * yen is 500. That is how core's CheckAmount reads a saved line, and the
-     * services store the amount they are sent.
+     * The amount is rounded to the currency, and the unit price is taken as it
+     * is. The edit pages round an older fractional one as they open
+     * (withPricesInCurrency()) and saving refuses a typed one, so only a deal
+     * is saved with a fraction of a yen: 1000 x 0.50 yen is 500.
      *
      * An invoice line (its row has an invoice_line_id key) is priced as
      * InvoiceService will price it on save, whatever the form sends: from the
@@ -451,7 +460,7 @@ class LineItemsRepeater
 
         $line = empty($row['invoice_line_id']) ? null : InvoiceLine::query()->whereKey($row['invoice_line_id'])->first();
 
-        if ($line && self::keepsSavedPricing($line, $row)) {
+        if ($line && self::keepsSavedPricing($line, $row, $currency)) {
             return ['amount' => (int) $line->getRawOriginal('amount'), 'tax' => (int) $line->getRawOriginal('tax_amount')];
         }
 
@@ -475,18 +484,19 @@ class LineItemsRepeater
      * Whether InvoiceService will keep a saved invoice line's amount and tax:
      * the invoice has a payment recorded and the row still has the product,
      * price and quantity it was saved with (its isSettled() and
-     * lineUnchanged(), which are protected).
+     * lineUnchanged(), which are protected). A yen line saved at 18.49 is on
+     * the form at 18, which still counts as its price.
      *
      * @param  array<string, mixed>  $row
      */
-    private static function keepsSavedPricing(InvoiceLine $line, array $row): bool
+    private static function keepsSavedPricing(InvoiceLine $line, array $row, ?string $currency): bool
     {
         $invoice = $line->getRelationValue('invoice');
 
         return $invoice instanceof Invoice
             && ((int) $invoice->getRawOriginal('amount_paid') > 0 || $invoice->getAttribute('fully_paid_at') !== null)
             && (string) ($row['id'] ?? '') === (string) $line->getAttribute('product_id')
-            && Money::toInteger($row['unit_price'] ?? null) === (int) $line->getRawOriginal('price')
+            && $line->isPricedAt($row['unit_price'] ?? null, $currency)
             && Quantity::equals($row['quantity'] ?? null, $line->getAttribute('quantity'));
     }
 
@@ -700,12 +710,93 @@ class LineItemsRepeater
     }
 
     /**
+     * An edit page's form data with every unit price an amount the document's
+     * currency can hold, as core 2.8.0's own forms open it.
+     *
+     * A yen document saved before core 2.8.0 can have a price of 100.50, which
+     * the price rule refuses, so it would open on an error the user did not
+     * make. The price is rounded and its line priced again; the other lines
+     * are left alone. A line of an invoice with a payment keeps the amount it
+     * was billed at. Nothing is stored until the user saves.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withPricesInCurrency(array $data): array
+    {
+        $currency = $data['currency'] ?? null;
+
+        if (blank($currency) || Money::storedStep($currency) === 1) {
+            return $data;
+        }
+
+        $rounded = [];
+        $isInvoice = false;
+
+        foreach ($data['products'] ?? [] as $key => $row) {
+            $isInvoice = $isInvoice || array_key_exists('invoice_line_id', $row);
+
+            if (! Money::fitsCurrency($row['unit_price'] ?? null, $currency)) {
+                $data['products'][$key]['unit_price'] = MoneyForm::centsToForm(Money::toInteger($row['unit_price'], $currency));
+                $rounded[] = $key;
+            }
+        }
+
+        // InvoiceService prices every line of an invoice again, not only
+        // the ones rounded here.
+        if ($isInvoice) {
+            return self::invoiceAsSaved($data);
+        }
+
+        foreach ($rounded as $key) {
+            $cents = self::priceRow($data['products'][$key], 'unit_price', $currency);
+            $data['products'][$key]['amount'] = MoneyForm::centsToForm($cents['amount']);
+            $data['products'][$key]['tax_amount'] = MoneyForm::centsToForm($cents['tax']);
+            $data['products'][$key][self::FORM_PRICED] = true;
+        }
+
+        if ($rounded === []) {
+            return $data;
+        }
+
+        $subTotal = 0;
+        $tax = 0;
+
+        foreach ($data['products'] as $row) {
+            $cents = self::savedRowCents($row, $currency);
+            $subTotal += $cents['amount'];
+            $tax += $cents['tax'];
+        }
+
+        return self::withLineTotals($data, $subTotal, $tax);
+    }
+
+    /**
+     * The form data with its totals moved to lines that now sum to $subTotal
+     * and $tax, in cents. As in currencyChanged(), a discount or adjustment
+     * already in the total stays in it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function withLineTotals(array $data, int $subTotal, int $tax): array
+    {
+        $linesBefore = (Money::toInteger($data['sub_total'] ?? null) ?? 0) + (Money::toInteger($data['tax'] ?? null) ?? 0);
+
+        $data['total'] = MoneyForm::centsToForm((Money::toInteger($data['total'] ?? null) ?? 0) + $subTotal + $tax - $linesBefore);
+        $data['sub_total'] = MoneyForm::centsToForm($subTotal);
+        $data['tax'] = MoneyForm::centsToForm($tax);
+
+        return $data;
+    }
+
+    /**
      * An invoice's form data with its lines and totals as saving will leave
      * them: core 2.7.9 prices every line of an unpaid invoice again, so in yen
      * an older 1000 x 0.50 of 500 is saved as 1000 whatever was edited. Once a
      * payment is recorded it keeps the unchanged ones, and so does this. For
      * the edit page, so the form shows that before saving. Other currencies
-     * are left alone.
+     * are left alone, and so is a unit price the user is still typing.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -734,15 +825,7 @@ class LineItemsRepeater
             }
         }
 
-        if ($repriced) {
-            // As in currencyChanged(): a discount or adjustment stays in the total.
-            $linesBefore = (Money::toInteger($data['sub_total'] ?? null) ?? 0) + (Money::toInteger($data['tax'] ?? null) ?? 0);
-            $data['total'] = MoneyForm::centsToForm((Money::toInteger($data['total'] ?? null) ?? 0) + $subTotal + $tax - $linesBefore);
-            $data['sub_total'] = MoneyForm::centsToForm($subTotal);
-            $data['tax'] = MoneyForm::centsToForm($tax);
-        }
-
-        return $data;
+        return $repriced ? self::withLineTotals($data, $subTotal, $tax) : $data;
     }
 
     /**
@@ -764,7 +847,10 @@ class LineItemsRepeater
      * again after that save, the two look the same, and it is priced again too.
      *
      * For the currency field's afterStateUpdated, so paths are relative to the
-     * form. Between currencies that round alike (USD to EUR) nothing changes.
+     * form. Between currencies that round alike (USD to EUR) the amounts do
+     * not change. A price typed to 3 decimals in dinar is cut to the 2 a dollar
+     * has, as that is what is saved (core 2.8.0). One the new currency cannot
+     * hold at all, 19.99 in yen, stays as it is and saving refuses it.
      */
     public static function currencyChanged(?string $old, ?string $new, $get, $set, ?Model $record = null): void
     {
@@ -773,7 +859,19 @@ class LineItemsRepeater
         $step = fn (?string $currency): int => $currency === null ? 1 : Money::storedStep($currency);
         $rows = $get('products');
 
-        if (! is_array($rows) || $step($old) === $step($new)) {
+        if (! is_array($rows)) {
+            return;
+        }
+
+        foreach ($rows as $key => $row) {
+            $price = $row['unit_price'] ?? null;
+
+            if (($cut = Money::withoutExcessDecimals($price, $new)) !== $price) {
+                $set("products.{$key}.unit_price", $rows[$key]['unit_price'] = $cut);
+            }
+        }
+
+        if ($step($old) === $step($new)) {
             return;
         }
 

@@ -15,6 +15,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use VentureDrake\LaravelCrm\Http\Rules\CurrencyPrecision;
 use VentureDrake\LaravelCrm\Models\Product;
 use VentureDrake\LaravelCrm\Models\TaxRate;
 use VentureDrake\LaravelCrmFilament\Concerns\ExportsCsv;
@@ -91,7 +92,8 @@ class ProductResource extends Resource
             Grid::make(3)->schema([
                 Forms\Components\TextInput::make('unit_price')
                     ->label(__('laravel-crm-filament::labels.money.unit_price'))
-                    ->numeric(),
+                    ->numeric()
+                    ->rules(fn ($get): array => CurrencyPrecision::storedOnly($get('currency'))),
                 Forms\Components\TextInput::make('currency')
                     ->maxLength(3)
                     ->default(config('laravel-crm.default_currency', 'USD')),
@@ -159,7 +161,9 @@ class ProductResource extends Resource
                             Forms\Components\TextInput::make('unit_price')
                                 ->label(__('laravel-crm-filament::labels.money.price'))
                                 ->numeric()
-                                ->minValue(0),
+                                ->minValue(0)
+                                // In the product's own currency.
+                                ->rules(fn ($get): array => CurrencyPrecision::storedOnly($get('../../currency'))),
                             Forms\Components\Toggle::make('active')
                                 ->label(__('laravel-crm-filament::labels.fields.active'))
                                 ->default(true)

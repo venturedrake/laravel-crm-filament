@@ -239,6 +239,39 @@ it('updates the base CRM package before publishing and running the panel migrati
     expect(filamentUpdatePublishedMigrationExists())->toBeTrue();
 });
 
+it('runs the panel migrations but not a pending one of the host (core 2.8.0)', function () {
+    // The harness migrates on the first query. Later than this it would run the
+    // file below with its own, and forget the fake command.
+    expect(Schema::hasTable('host_widgets'))->toBeFalse();
+
+    Artisan::registerCommand(new FakeLaravelCrmUpdateWithForce);
+
+    // afterEach() removes it: it was not there before the test.
+    File::put(database_path('migrations/2026_01_01_000000_create_host_widgets_table.php'), <<<'PHP'
+        <?php
+
+        use Illuminate\Database\Migrations\Migration;
+        use Illuminate\Database\Schema\Blueprint;
+        use Illuminate\Support\Facades\Schema;
+
+        return new class extends Migration
+        {
+            public function up(): void
+            {
+                Schema::create('host_widgets', fn (Blueprint $table) => $table->id());
+            }
+        };
+        PHP);
+
+    $this->artisan('laravelcrm:filament-update', ['--force' => true])->assertSuccessful();
+
+    $ran = app('migrator')->getRepository()->getRan();
+
+    expect(Schema::hasTable('host_widgets'))->toBeFalse()
+        ->and($ran)->not->toContain('2026_01_01_000000_create_host_widgets_table')
+        ->and(collect($ran)->contains(fn (string $name): bool => str_ends_with($name, '_create_laravel_crm_invoice_payments_table')))->toBeTrue();
+});
+
 it('forwards --force to laravelcrm:update when the installed base command accepts it', function () {
     Artisan::registerCommand(new FakeLaravelCrmUpdateWithForce);
 

@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 use VentureDrake\LaravelCrm\Models\Lead;
 use VentureDrake\LaravelCrmFilament\Concerns\AuthorizesKanbanBoard;
 use VentureDrake\LaravelCrmFilament\Concerns\FiltersBoardByOwner;
 use VentureDrake\LaravelCrmFilament\Concerns\PagesPipelineBoard;
+use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
 use VentureDrake\LaravelCrmFilament\Resources\Deals\DealResource;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\LeadResource;
 
@@ -71,6 +73,7 @@ class LeadKanban extends Page
         // are not permission to create deals.
         $this->authorizeKanbanEdit($lead);
         $this->authorizeKanbanCreate(DealResource::class);
+        abort_unless(LaravelCrmPlugin::get()->isModuleEnabled('deals'), Response::HTTP_FORBIDDEN);
 
         LeadResource::doConvertToDeal($lead);
     }

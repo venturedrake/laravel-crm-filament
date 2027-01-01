@@ -6,6 +6,11 @@ use VentureDrake\LaravelCrm\Models\Deal;
 use VentureDrake\LaravelCrm\Models\Lead;
 use VentureDrake\LaravelCrmFilament\Resources\Leads\LeadResource;
 
+// Converting needs permission to edit the lead and create deals (core 2.8.0).
+beforeEach(function () {
+    actingAsCrmAdmin();
+});
+
 it('convertAction returns an Action named convertToDeal with success color and confirmation', function () {
     $action = LeadResource::convertAction();
 

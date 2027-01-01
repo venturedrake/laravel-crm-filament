@@ -112,7 +112,7 @@ class EditInvoice extends EditRecord
             ])
             ->all();
 
-        $data = LineItemsRepeater::invoiceAsSaved($data);
+        $data = LineItemsRepeater::withPricesInCurrency($data);
 
         return InvoiceResource::loadCrmCustomFieldsInto($data, $this->getRecord());
     }

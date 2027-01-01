@@ -8,6 +8,7 @@ use VentureDrake\LaravelCrm\Jobs\SendSmsCampaignRecipient;
 use VentureDrake\LaravelCrm\Models\Phone;
 use VentureDrake\LaravelCrm\Models\SmsCampaign;
 use VentureDrake\LaravelCrm\Services\SmsCampaignService;
+use VentureDrake\LaravelCrmFilament\Support\SmsPlaceholders;
 
 trait HasSmsCampaignSendNowAction
 {
@@ -22,7 +23,7 @@ trait HasSmsCampaignSendNowAction
             ->modalDescription(function (SmsCampaign $record): string {
                 $count = $this->resolveSmsRecipientCount($record);
 
-                return 'This will send ' . $count . ' SMS messages immediately.';
+                return trim('This will send ' . $count . ' SMS messages immediately. ' . SmsPlaceholders::campaignWarning($record));
             })
             ->modalSubmitActionLabel('Send now')
             ->visible(fn (SmsCampaign $record) => in_array($record->status, ['draft', 'scheduled'], true))

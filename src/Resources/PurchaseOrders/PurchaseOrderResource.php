@@ -402,7 +402,7 @@ class PurchaseOrderResource extends Resource
             ->modalHeading(__('laravel-crm-filament::labels.actions.send_purchase_order'))
             ->modalSubmitActionLabel(__('laravel-crm-filament::labels.actions.send'))
             ->schema(fn (PurchaseOrder $record): array => [
-                DocumentMail::toField(fn (): ?string => static::defaultRecipient($record)),
+                DocumentMail::toField(fn (): ?string => static::defaultRecipient($record), $record->getRelationValue('person')),
                 TextInput::make('subject')
                     ->required()
                     ->default(fn () => 'Purchase Order ' . $record->purchase_order_id),
