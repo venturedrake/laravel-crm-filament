@@ -58,6 +58,53 @@ jobs:
       - name: Run Pest
         run: ./vendor/bin/pest --no-coverage
 
+  browser:
+    runs-on: ubuntu-latest
+    name: Browser tests
+    # The plugin's 4.x releases can wait forever for Playwright to stop after
+    # the tests have finished (pest-plugin-browser #172, fixed in 5.x).
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, intl, gd, sockets
+          coverage: none
+          tools: composer:v2
+
+      # Not in composer.json: it needs Pest 4, so PHP 8.3, and the package
+      # supports 8.2.
+      - name: Add the browser plugin
+        run: composer require --dev "pestphp/pest-plugin-browser:^4.3" "filament/filament:5.*" --no-update --no-interaction
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress --with-all-dependencies
+
+      # The version the plugin is built for. Its server exits at once on 1.66.
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.59.1
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Publish Filament's assets
+        run: ./vendor/bin/testbench filament:assets
+
+      - name: Run Pest
+        run: ./vendor/bin/pest --no-coverage --testsuite=Browser
+
+      - name: Upload screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
+
   quality:
     runs-on: ubuntu-latest
     name: Static analysis and style

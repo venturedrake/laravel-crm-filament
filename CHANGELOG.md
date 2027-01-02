@@ -69,6 +69,11 @@ them over.
 
 ### Fixed
 
+- **Editing every line of a document in quick succession left the line amounts, tax and total at their
+  old values** (#13), and they did not catch up. It took a second quantity, unit price, product or
+  variation changed within half a second of the first, or before its response was back. Two products
+  picked that quickly could also be left without a price. This affected deals, quotes, orders, invoices
+  and purchase orders with two or more lines.
 - **The dashboard added up amounts in different currencies** and labelled the sum with the CRM's own
   (core #176). The stats now show one amount per currency, the CRM's first, and the revenue and
   pipeline charts draw one series per currency.

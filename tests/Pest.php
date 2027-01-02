@@ -4,6 +4,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use VentureDrake\LaravelCrm\Models\Invoice;
+use VentureDrake\LaravelCrm\Models\InvoiceLine;
+use VentureDrake\LaravelCrm\Models\Order;
+use VentureDrake\LaravelCrm\Models\OrderProduct;
+use VentureDrake\LaravelCrm\Models\Product;
+use VentureDrake\LaravelCrm\Models\Setting;
 use VentureDrake\LaravelCrmFilament\Tests\RoleSeeder;
 use VentureDrake\LaravelCrmFilament\Tests\Stubs\User;
 use VentureDrake\LaravelCrmFilament\Tests\TestCase;
@@ -64,4 +70,56 @@ function crmTemporaryUpload(UploadedFile $file): TemporaryUploadedFile
     $path = FileUploadConfiguration::storeTemporaryFile($file, FileUploadConfiguration::disk());
 
     return TemporaryUploadedFile::createFromLivewire(basename($path));
+}
+
+/**
+ * The invoice of issue #13: two USD lines drawn from an order, 10% tax.
+ *
+ * 2.625 x 24.95 = 65.49 and 2.167 x 7.35 = 15.93, tax 8.14, total 89.56. At
+ * quantities 1.125 and 0.333 it is 28.07 and 2.45, tax 3.06, total 33.58.
+ * The models' setters take dollars.
+ */
+function twoLineInvoice(): Invoice
+{
+    Setting::updateOrCreate(['name' => 'currency'], ['external_id' => (string) Str::uuid(), 'value' => 'USD']);
+
+    $order = Order::create(['external_id' => (string) Str::uuid(), 'currency' => 'USD']);
+
+    $invoice = Invoice::create([
+        'external_id' => (string) Str::uuid(),
+        'order_id' => $order->id,
+        'currency' => 'USD',
+        'issue_date' => '2027-01-02',
+        'due_date' => '2027-02-01',
+        'subtotal' => 81.42,
+        'tax' => 8.14,
+        'total' => 89.56,
+    ]);
+
+    foreach ([['Steel rod', 2.625, 24.95, 65.49, 6.55], ['Copper wire', 2.167, 7.35, 15.93, 1.59]] as $index => [$name, $quantity, $price, $amount, $tax]) {
+        $product = Product::create(['external_id' => (string) Str::uuid(), 'name' => $name, 'active' => true]);
+        $product->forceFill(['tax_rate' => 10])->save();
+
+        $line = [
+            'product_id' => $product->id,
+            'quantity' => $quantity,
+            'price' => $price,
+            'amount' => $amount,
+            'currency' => 'USD',
+            'order' => $index + 1,
+        ];
+
+        $orderProduct = OrderProduct::create(['external_id' => (string) Str::uuid(), 'order_id' => $order->id, ...$line]);
+
+        InvoiceLine::create([
+            'external_id' => (string) Str::uuid(),
+            'invoice_id' => $invoice->id,
+            'order_product_id' => $orderProduct->id,
+            'tax_rate' => 10,
+            'tax_amount' => $tax,
+            ...$line,
+        ]);
+    }
+
+    return $invoice->fresh();
 }

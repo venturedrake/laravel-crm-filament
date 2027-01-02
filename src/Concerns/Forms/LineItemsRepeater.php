@@ -232,7 +232,62 @@ class LineItemsRepeater
             ->addActionLabel(__('laravel-crm-filament::labels.actions.add_line_item'))
             ->defaultItems(0)
             ->reorderable()
+            ->afterStateUpdated(fn (Forms\Components\Repeater $component) => self::runSkippedRowHooks($component, $priceField))
             ->columnSpanFull();
+    }
+
+    /**
+     * Run the field hooks of rows that Livewire sent as one update (#13).
+     *
+     * Livewire 4 sends one update per changed field, such as
+     * `data.products.{row}.quantity`, until every row has changed. Then it
+     * sends the rows whole, as `data.products`, and Filament runs the hooks of
+     * the repeater but not those of the fields inside it. Two quantities of a
+     * two-line document edited within the debounce, or the second while the
+     * first one's request was in flight, kept the old amounts and totals. They
+     * stayed wrong, as the server then had both quantities and no later
+     * request would send them again.
+     *
+     * So this looks for the fields that changed and runs their own hooks. It
+     * is also called for an update of a single field, whose hook Filament runs
+     * itself, and when a row is added, deleted or moved. Those are left alone:
+     * in them some row is as it was, or the rows are not the same ones.
+     *
+     * Only changed fields count: a line whose comments changed is not priced
+     * again, as its saved amount need not be its price x quantity.
+     */
+    private static function runSkippedRowHooks(Forms\Components\Repeater $repeater, string $priceField): void
+    {
+        $livewire = $repeater->getLivewire();
+        $path = $repeater->getStatePath();
+        $rows = $repeater->getRawState();
+        // No snapshot means no client update started this, as in
+        // priceSubmittedWithThisUpdate().
+        $oldRows = method_exists($livewire, 'getOldSchemaState') ? $livewire->getOldSchemaState($path) : null;
+
+        if (! is_array($rows) || ! is_array($oldRows) || count($rows) < 2 || array_keys($rows) !== array_keys($oldRows)) {
+            return;
+        }
+
+        $changed = [];
+
+        foreach ($rows as $key => $row) {
+            if ($row === $oldRows[$key]) {
+                return;
+            }
+
+            // In the order of the fields on the form, as Livewire would send them.
+            $changed[$key] = array_filter(
+                ['id', 'product_variation_id', $priceField, 'quantity'],
+                fn (string $field): bool => ($row[$field] ?? null) !== ($oldRows[$key][$field] ?? null),
+            );
+        }
+
+        foreach ($changed as $key => $fields) {
+            foreach ($fields as $field) {
+                $repeater->getChildSchema($key)?->callAfterStateUpdated("{$path}.{$key}.{$field}");
+            }
+        }
     }
 
     /**
