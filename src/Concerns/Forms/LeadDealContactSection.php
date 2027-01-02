@@ -7,7 +7,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Fluent;
 use VentureDrake\LaravelCrm\Models\Organization;
 use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Services\OrganizationService;
@@ -23,11 +22,10 @@ use VentureDrake\LaravelCrmFilament\Support\FormPayload;
  * Deal create/edit forms to mirror the core CRM /crm/leads/create layout.
  *
  * Each Section exposes a single searchable Select (person_id /
- * organization_id) with an inline `createOptionForm` modal that mirrors
- * the field set of core's `PersonService::createFromRelated` /
- * `OrganizationService::createFromRelated`. The modal persists a fresh
- * Person / Organization through those services and returns its id so the
- * parent Select binds cleanly.
+ * organization_id) with an inline `createOptionForm` modal. The modal
+ * persists a fresh Person through createPerson(), or an Organization
+ * through core's `OrganizationService::createFromRelated`, and returns its
+ * id so the parent Select binds cleanly.
  *
  * The organization modal sends its address under core's column names
  * (`city`, not `suburb`) in a real Request (FormPayload::request()),
@@ -142,23 +140,45 @@ class LeadDealContactSection
                                 ->requiredWith('email'),
                         ]),
                     ])
-                    ->createOptionUsing(function (array $data): int {
-                        $request = new Fluent([
-                            'person_name' => trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '')),
-                            'phone' => $data['phone'] ?? null,
-                            'phone_type' => $data['phone_type'] ?? null,
-                            'phone_primary' => true,
-                            'email' => $data['email'] ?? null,
-                            'email_type' => $data['email_type'] ?? null,
-                            'email_primary' => true,
-                            'user_owner_id' => auth()->id(),
-                        ]);
-
-                        $person = app(PersonService::class)->createFromRelated($request);
-
-                        return (int) $person->getKey();
-                    }),
+                    ->createOptionUsing(fn (array $data): int => static::createPerson($data)),
             ]);
+    }
+
+    /**
+     * Save the contact entered in a Create contact dialog and return its id.
+     * SalesDetailsSection's dialog uses it too.
+     *
+     * Goes through PersonService::create(), which takes the two names as they
+     * are. createFromRelated() takes one name and splits it on the last word,
+     * so "Mira" / "van Dijk" was saved as "Mira van" / "Dijk" (#12).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function createPerson(array $data): int
+    {
+        $phone = $data['phone'] ?? null;
+        $email = $data['email'] ?? null;
+
+        // Core marks a row primary only when it is sent as 'on'.
+        $person = app(PersonService::class)->create(FormPayload::wrap([
+            'first_name' => $data['first_name'] ?? null,
+            'last_name' => $data['last_name'] ?? null,
+            'user_owner_id' => auth()->id(),
+            'phones' => filled($phone) ? [[
+                'id' => null,
+                'number' => $phone,
+                'type' => ($data['phone_type'] ?? null) ?: 'mobile',
+                'primary' => 'on',
+            ]] : [],
+            'emails' => filled($email) ? [[
+                'id' => null,
+                'address' => $email,
+                'type' => ($data['email_type'] ?? null) ?: 'work',
+                'primary' => 'on',
+            ]] : [],
+        ]));
+
+        return (int) $person->getKey();
     }
 
     /**

@@ -80,7 +80,7 @@ it('Organization column is a Section with an organization_id Select that exposes
     expect($select->getCreateOptionUsing())->toBeInstanceOf(Closure::class);
 });
 
-it('Contact createOptionUsing creates a Person via PersonService::createFromRelated and returns its id', function () {
+it('Contact createOptionUsing creates a Person with the phone and email and returns its id', function () {
     $section = LeadDealContactSection::contactColumn();
     $select = leadFormFirstChildOf($section);
     /** @var Closure $createOption */

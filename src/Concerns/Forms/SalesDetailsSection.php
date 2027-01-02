@@ -6,14 +6,12 @@ use Filament\Forms;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Fluent;
 use VentureDrake\LaravelCrm\Http\Rules\NotBeforeDate;
 use VentureDrake\LaravelCrm\Models\Order as OrderModel;
 use VentureDrake\LaravelCrm\Models\Organization;
 use VentureDrake\LaravelCrm\Models\Person;
 use VentureDrake\LaravelCrm\Models\PipelineStage;
 use VentureDrake\LaravelCrm\Services\OrganizationService;
-use VentureDrake\LaravelCrm\Services\PersonService;
 use VentureDrake\LaravelCrmFilament\Concerns\ContactFieldsSchema;
 use VentureDrake\LaravelCrmFilament\Support\EncryptedContactSearch;
 use VentureDrake\LaravelCrmFilament\Support\FormPayload;
@@ -210,22 +208,7 @@ class SalesDetailsSection
                 ContactFieldsSchema::emailInput('email', forRecord: false),
                 ContactFieldsSchema::phoneInput('phone', forRecord: false),
             ])
-            ->createOptionUsing(function (array $data): int {
-                $request = new Fluent([
-                    'person_name' => trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '')),
-                    'phone' => $data['phone'] ?? null,
-                    'phone_type' => 'mobile',
-                    'phone_primary' => true,
-                    'email' => $data['email'] ?? null,
-                    'email_type' => 'work',
-                    'email_primary' => true,
-                    'user_owner_id' => auth()->id(),
-                ]);
-
-                $person = app(PersonService::class)->createFromRelated($request);
-
-                return (int) $person->getKey();
-            });
+            ->createOptionUsing(fn (array $data): int => LeadDealContactSection::createPerson($data));
     }
 
     protected static function organizationSelect(): Forms\Components\Select

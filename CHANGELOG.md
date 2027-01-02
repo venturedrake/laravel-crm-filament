@@ -81,6 +81,11 @@ them over.
 - **A role created in the panel was missing from the panel's own role list**, because it was not
   marked as a CRM role. Roles that an earlier release created that way are not changed: set `crm_role` to 1 on
   them in the `roles` table to list them.
+- **The Create contact dialog could save the first and last name differently from how they were
+  entered** on the lead, deal, quote, order, invoice and purchase order forms (#12). "Mira" and
+  "van Dijk" became "Mira van" and "Dijk", and a contact with only a first name got it as the last
+  name. Both fields are now saved as entered. Contacts already saved with the wrong split are not
+  changed, because the names as entered were not kept: correct them in People.
 
 ### Security
 
