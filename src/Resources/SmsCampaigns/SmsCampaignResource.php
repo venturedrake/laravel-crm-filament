@@ -235,7 +235,7 @@ class SmsCampaignResource extends Resource
                 Actions\DeleteAction::make()->button()->hiddenLabel()->requiresConfirmation(),
             ])
             ->toolbarActions([
-                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()]),
+                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()->authorizeIndividualRecords()]),
             ]);
     }
 

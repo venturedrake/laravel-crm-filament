@@ -184,7 +184,7 @@ class ChatConversationResource extends Resource
                             }
                             Notification::make()->title($records->count() . ' conversation(s) closed')->success()->send();
                         }),
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords(),
                 ]),
             ]);
     }

@@ -244,7 +244,7 @@ class OrganizationResource extends Resource
                         ],
                         filename: 'organizations',
                     ),
-                    static::warnOfLinkedRecordsInBulk(Actions\DeleteBulkAction::make()),
+                    static::warnOfLinkedRecordsInBulk(Actions\DeleteBulkAction::make()->authorizeIndividualRecords()),
                 ]),
             ]);
     }

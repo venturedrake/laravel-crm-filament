@@ -238,7 +238,7 @@ class PersonResource extends Resource
                         ],
                         filename: 'people',
                     ),
-                    static::warnOfLinkedRecordsInBulk(Actions\DeleteBulkAction::make()),
+                    static::warnOfLinkedRecordsInBulk(Actions\DeleteBulkAction::make()->authorizeIndividualRecords()),
                 ]),
             ]);
     }

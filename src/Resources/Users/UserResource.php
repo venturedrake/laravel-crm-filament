@@ -182,7 +182,7 @@ class UserResource extends Resource
                 Actions\DeleteAction::make()->button()->hiddenLabel(),
             ])
             ->toolbarActions([
-                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()]),
+                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()->authorizeIndividualRecords()]),
             ]);
     }
 

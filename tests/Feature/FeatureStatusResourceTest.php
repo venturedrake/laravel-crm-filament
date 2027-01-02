@@ -2,12 +2,19 @@
 
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Illuminate\Support\Str;
+use VentureDrake\LaravelCrm\Models\FeatureStatus;
+use VentureDrake\LaravelCrm\Models\Permission;
 use VentureDrake\LaravelCrmFilament\Concerns\UsesExternalIdRouting;
 use VentureDrake\LaravelCrmFilament\LaravelCrmPlugin;
 use VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses\FeatureStatusResource;
 use VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses\Pages\CreateFeatureStatus;
 use VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses\Pages\EditFeatureStatus;
 use VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses\Pages\ListFeatureStatuses;
+use VentureDrake\LaravelCrmFilament\Tests\RoleSeeder;
+use VentureDrake\LaravelCrmFilament\Tests\Stubs\User;
+
+use function Pest\Livewire\livewire;
 
 it('binds FeatureStatusResource to the FeatureStatus model as a top-level Resource in the Settings navigation group', function () {
     expect(FeatureStatusResource::getModel())->toBe('VentureDrake\\LaravelCrm\\Models\\FeatureStatus');
@@ -103,3 +110,61 @@ it('does not gate FeatureStatusResource on a module flag in LaravelCrmPlugin sou
     $window = substr($source, max(0, $pos - 600), 600);
     expect($window)->toContain('Settings cluster lookups');
 });
+
+/**
+ * Core has no policy for the FeatureStatus model: it guards the whole section
+ * with FeaturePolicy::manageStatuses().
+ */
+function actingWithFeatureStatusPermissions(string ...$permissions): FeatureStatus
+{
+    RoleSeeder::seed();
+
+    $user = User::create([
+        'name' => 'Feature Status Tester',
+        'email' => 'feature-status-' . Str::random(8) . '@example.com',
+        'password' => bcrypt('secret'),
+    ]);
+    $user->givePermissionTo(...$permissions);
+    test()->actingAs($user->fresh());
+
+    return FeatureStatus::create(['external_id' => (string) Str::uuid(), 'name' => 'Planned']);
+}
+
+it('opens feature statuses to a user who may manage them', function () {
+    $status = actingWithFeatureStatusPermissions('manage crm feature statuses');
+
+    livewire(ListFeatureStatuses::class)->assertCanSeeTableRecords([$status]);
+    livewire(CreateFeatureStatus::class)->assertOk();
+    livewire(EditFeatureStatus::class, ['record' => $status->external_id])
+        ->fillForm(['name' => 'Shipped'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($status->fresh()->name)->toBe('Shipped')
+        ->and(FeatureStatusResource::canDelete($status))->toBeTrue()
+        ->and(FeatureStatusResource::canDeleteAny())->toBeTrue();
+});
+
+it('refuses feature statuses', function (Closure $arrange) {
+    $status = $arrange();
+
+    livewire(ListFeatureStatuses::class)->assertForbidden();
+    livewire(CreateFeatureStatus::class)->assertForbidden();
+    livewire(EditFeatureStatus::class, ['record' => $status->external_id])->assertForbidden();
+
+    expect(FeatureStatusResource::canDelete($status))->toBeFalse()
+        ->and(FeatureStatusResource::canDeleteAny())->toBeFalse();
+})->with([
+    'without the permission' => [fn () => actingWithFeatureStatusPermissions('view crm features', 'delete crm features')],
+    'with the features module off' => [function () {
+        config(['laravel-crm.modules' => ['leads']]);
+
+        return actingWithFeatureStatusPermissions('manage crm feature statuses');
+    }],
+    'when the permission was never seeded' => [function () {
+        $status = actingWithFeatureStatusPermissions('view crm features');
+        Permission::query()->where('name', 'manage crm feature statuses')->sole()->delete();
+
+        return $status;
+    }],
+]);

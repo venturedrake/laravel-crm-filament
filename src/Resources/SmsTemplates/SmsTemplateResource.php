@@ -67,7 +67,7 @@ class SmsTemplateResource extends Resource
             ->defaultSort('name')
             ->recordActions([Actions\EditAction::make()])
             ->toolbarActions([
-                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()]),
+                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()->authorizeIndividualRecords()]),
             ]);
     }
 

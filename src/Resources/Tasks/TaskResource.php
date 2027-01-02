@@ -309,7 +309,7 @@ class TaskResource extends Resource
                         ],
                         filename: 'tasks',
                     ),
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords(),
                 ]),
             ]);
     }

@@ -4,12 +4,19 @@ namespace VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses;
 
 use BackedEnum;
 use Filament\Actions;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use VentureDrake\LaravelCrm\Models\Feature;
 use VentureDrake\LaravelCrm\Models\FeatureStatus;
 use VentureDrake\LaravelCrmFilament\Concerns\UsesExternalIdRouting;
 use VentureDrake\LaravelCrmFilament\Resources\FeatureStatuses\Pages\CreateFeatureStatus;
@@ -35,6 +42,27 @@ class FeatureStatusResource extends Resource
     public static function shouldRegisterNavigation(): bool
     {
         return false;
+    }
+
+    /**
+     * Core has no policy for this model, and Filament allows everything when
+     * there is none. Core asks FeaturePolicy::manageStatuses() for the whole
+     * section, so every action here asks the same.
+     *
+     * The policy throws when the permission was never seeded. That refuses, as
+     * in GuardsPoliciedResource.
+     */
+    public static function getAuthorizationResponse($action, ?Model $record = null): Response
+    {
+        if (static::shouldSkipAuthorization()) {
+            return Response::allow();
+        }
+
+        try {
+            return Gate::forUser(Filament::auth()->user())->inspect('manageStatuses', Feature::class);
+        } catch (PermissionDoesNotExist | QueryException) {
+            return Response::deny();
+        }
     }
 
     public static function form(Schema $schema): Schema
@@ -89,7 +117,7 @@ class FeatureStatusResource extends Resource
             ])
             ->toolbarActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords(),
                 ]),
             ]);
     }

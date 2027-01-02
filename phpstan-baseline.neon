@@ -2425,12 +2425,6 @@ parameters:
 			path: src/Resources/Roles/Pages/ViewRole.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Resources/Roles/RoleResource.php
-
-		-
 			message: '#^Method VentureDrake\\LaravelCrmFilament\\Resources\\Roles\\RoleResource\:\:getEloquentQuery\(\) should return Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\> but returns Illuminate\\Database\\Eloquent\\Builder\<VentureDrake\\LaravelCrm\\Models\\Role\>\.$#'
 			identifier: return.type
 			count: 1

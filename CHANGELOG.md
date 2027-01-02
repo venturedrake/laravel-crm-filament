@@ -82,6 +82,22 @@ them over.
   marked as a CRM role. Roles that an earlier release created that way are not changed: set `crm_role` to 1 on
   them in the `roles` table to list them.
 
+### Security
+
+- **A user with `view crm roles` but not `edit crm roles` could open a role's edit page** and change
+  its permissions, on Filament before 4.16.2 or 5.11.2. The page now checks the permission on every
+  supported version.
+- **Bulk delete did not check the delete permission.** Anyone who could open a list with a Delete
+  action for selected records could delete them: people, organizations, users, roles, tasks, campaigns,
+  the settings lists and more. Each record is now checked as its own Delete button is, and those the
+  user may not delete are skipped with a message. Lists that core has no permission for work as before.
+- **Any panel user could open, change and delete feature statuses** by going to the list's address. The
+  panel now asks for `manage crm feature statuses`, as core does, and refuses when the Features module
+  is off. If users who should have access lose it, run `php artisan laravelcrm:update` to add the
+  permission.
+- **The Owner and Admin roles could be bulk deleted**, and on a few Filament versions (4.16.2, 4.16.3,
+  5.11.2 and 5.11.3) edited by opening the edit page's address. Neither is possible now.
+
 ## [1.5.8] - 2026-12-26
 
 A compatibility release of the panel for `venturedrake/laravel-crm` 2.7.9. Core 2.7.9 is a bug-fix

@@ -87,6 +87,23 @@ it('offers CRM permissions only in the permissions checkbox list', function () {
         ->and($hostPermission->crm_permission)->toBeFalsy();
 });
 
+// Before Filament 4.16.2 and 5.11.2 the edit page asks canEdit(), not the policy.
+it('asks the policy whether a role can be edited or deleted', function () {
+    $manager = Role::findByName('Manager');
+
+    $this->actingAs(roleResourceUser(['view crm roles']));
+    expect(RoleResource::canEdit($manager))->toBeFalse()
+        ->and(RoleResource::canDelete($manager))->toBeFalse();
+
+    $this->actingAs(roleResourceUser(['view crm roles', 'edit crm roles']));
+    expect(RoleResource::canEdit($manager))->toBeTrue()
+        ->and(RoleResource::canDelete($manager))->toBeFalse();
+
+    $this->actingAs(roleResourceUser(['view crm roles', 'delete crm roles']));
+    expect(RoleResource::canEdit($manager))->toBeFalse()
+        ->and(RoleResource::canDelete($manager))->toBeTrue();
+});
+
 it('keeps the Owner and Admin edit/delete guards', function () {
     $this->actingAs(roleResourceUser(['view crm roles', 'edit crm roles', 'delete crm roles']));
 

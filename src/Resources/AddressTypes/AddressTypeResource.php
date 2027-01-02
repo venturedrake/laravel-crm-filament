@@ -58,7 +58,7 @@ class AddressTypeResource extends Resource
             ])
             ->toolbarActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords(),
                 ]),
             ]);
     }

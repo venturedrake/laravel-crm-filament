@@ -9,6 +9,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -107,7 +108,7 @@ class RoleResource extends Resource
                     ->visible(fn ($record) => ! in_array($record->name, ['Owner', 'Admin'], true)),
             ])
             ->toolbarActions([
-                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()]),
+                Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()->authorizeIndividualRecords()]),
             ]);
     }
 
@@ -121,14 +122,27 @@ class RoleResource extends Resource
         return Role::crm();
     }
 
-    public static function canEdit(Model $record): bool
+    /**
+     * Owner and Admin cannot be edited or deleted; for the rest the policy
+     * answers.
+     *
+     * On the responses rather than canEdit() and canDelete(), which are worked
+     * out from these: the delete actions never ask canDelete(), and whether the
+     * edit page asks canEdit() depends on the Filament version.
+     */
+    public static function getEditAuthorizationResponse(Model $record): Response
     {
-        return ! in_array($record->name, ['Owner', 'Admin'], true);
+        return static::isProtected($record) ? Response::deny() : parent::getEditAuthorizationResponse($record);
     }
 
-    public static function canDelete(Model $record): bool
+    public static function getDeleteAuthorizationResponse(Model $record): Response
     {
-        return ! in_array($record->name, ['Owner', 'Admin'], true);
+        return static::isProtected($record) ? Response::deny() : parent::getDeleteAuthorizationResponse($record);
+    }
+
+    protected static function isProtected(Model $record): bool
+    {
+        return in_array($record->getAttribute('name'), ['Owner', 'Admin'], true);
     }
 
     /**

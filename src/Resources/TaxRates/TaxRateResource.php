@@ -90,7 +90,7 @@ class TaxRateResource extends Resource
             ])
             ->toolbarActions([
                 Actions\BulkActionGroup::make([
-                    static::refuseBulkDeleteWhenInUse(Actions\DeleteBulkAction::make()),
+                    static::refuseBulkDeleteWhenInUse(Actions\DeleteBulkAction::make()->authorizeIndividualRecords()),
                 ]),
             ]);
     }
