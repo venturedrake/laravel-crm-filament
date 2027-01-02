@@ -652,6 +652,24 @@ composer test:lint  # Pint
 behaviour that core's `Quantity` helper exists for. Fractional quantities are worth one manual
 round-trip against MySQL before tagging a release.
 
+### Browser tests
+
+`tests/Browser` covers what only a real browser does, such as Livewire merging two quick edits into
+one request. It is a separate suite that the command above does not run, because
+`pestphp/pest-plugin-browser` needs PHP 8.3 and the package supports 8.2. CI runs it in its own job.
+To run it yourself:
+
+```bash
+composer require --dev "pestphp/pest-plugin-browser:^4.3"
+git checkout composer.json   # keep the plugin out of your commit
+npm install --no-save --no-package-lock playwright@1.59.1
+npx playwright install --only-shell chromium
+./vendor/bin/testbench filament:assets
+./vendor/bin/pest --no-coverage --testsuite=Browser
+```
+
+Keep to that Playwright version: the plugin cannot start the server of 1.66.
+
 ## Contributing
 
 Pull requests are welcome. Before opening a PR, please make sure the test suite and code style checks pass locally:

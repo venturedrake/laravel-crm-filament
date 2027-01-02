@@ -14,10 +14,16 @@
     beStrictAboutOutputDuringTests="true"
     cacheDirectory=".phpunit.cache"
     backupStaticProperties="false"
+    defaultTestSuite="VendorName Test Suite"
 >
     <testsuites>
         <testsuite name="VendorName Test Suite">
             <directory>tests</directory>
+            <exclude>tests/Browser</exclude>
+        </testsuite>
+        <!-- Needs pestphp/pest-plugin-browser, which composer.json leaves out. See "Browser tests" in the README. -->
+        <testsuite name="Browser">
+            <directory>tests/Browser</directory>
         </testsuite>
     </testsuites>
     <coverage>
