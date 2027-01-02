@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [1.6.0] - 2027-01-02
+
 Support for `venturedrake/laravel-crm` 2.8.0. The panel has its own line items, dashboard widgets,
 conversions, SMS forms and role pages, so core's fixes there did not reach it. This release brings
 them over.
@@ -1508,6 +1510,7 @@ These landed on `develop` after 1.0.0 and were never written up. They ship in 1.
 - Filament `^4.0 | ^5.0` (`filament/filament`, `filament/forms`, `filament/tables`)
 - `venturedrake/laravel-crm` `^2.0`
 
+[1.6.0]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.6.0
 [1.5.8]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.8
 [1.5.7]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.7
 [1.5.6]: https://github.com/venturedrake/laravel-crm-filament/releases/tag/v1.5.6

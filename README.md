@@ -364,7 +364,7 @@ Importers route through the core CRM services (`PersonService`, `OrganizationSer
   can't be deleted while products use them, custom fields start from their default, and the
   monitor form has an https/http scheme select.
 
-### Unreleased — core 2.8.0 parity
+### v1.6 — core 2.8.0 parity
 
 - **A price the currency cannot hold is refused.** ¥18.49 or a third decimal of a Kuwaiti dinar is
   an error on quote, order, invoice and purchase order lines. Prices the panel fills in are
